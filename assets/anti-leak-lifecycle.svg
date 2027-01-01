@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300">
+  <defs>
+    <linearGradient id="wd_leak_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="296" rx="16" fill="url(#wd_leak_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left: Common Plugin Process Leaks (all lines <=44 chars at 11px => >= +77px right margin) -->
+  <rect x="24" y="24" width="446" height="252" rx="12" fill="#181219" stroke="#7F1D1D" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#FCA5A5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">Common Plugin Process Leaks (What Fails)</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+    <rect x="44" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="97" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="97" fill="#E2E8F0">io.ReadAll(stdin) hangs on open pipe handles</text>
+
+    <rect x="44" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="147" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="147" fill="#E2E8F0">exec(&quot;sqlite3&quot;) leaks orphans after SIGKILL</text>
+
+    <rect x="44" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="197" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="197" fill="#E2E8F0">bash/npx wrappers orphan MCP on host reload</text>
+
+    <rect x="44" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="58" y="245" text-anchor="middle" fill="#F87171" font-weight="700">X</text>
+    <text x="72" y="245" fill="#E2E8F0">Shared JSON state races on parallel hooks</text>
+  </g>
+
+  <!-- Right: Model Watchdog 4-Layer Zero-Leak Defense (all lines <=42 chars => >= +85px margin) -->
+  <rect x="490" y="24" width="446" height="252" rx="12" fill="#0F1D1A" stroke="#14532D" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#86EFAC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">Model Watchdog 4-Layer Zero-Leak Defense</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+    <rect x="510" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="97" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="97" fill="#E2E8F0">json.NewDecoder non-EOF + 3.5s mutex timer</text>
+
+    <rect x="510" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="147" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="147" fill="#E2E8F0">Pure-Go modernc/sqlite + AST 0-exec guard</text>
+
+    <rect x="510" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="197" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="197" fill="#E2E8F0">Direct binary + EOF + OS parent exit watch</text>
+
+    <rect x="510" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="526" y="245" text-anchor="middle" fill="#4ADE80" font-weight="700">OK</text>
+    <text x="544" y="245" fill="#E2E8F0">Atomic key markers + 3x Win32 rename retry</text>
+  </g>
+</svg>

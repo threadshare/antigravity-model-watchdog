@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "watchdog": {
+      "command": "sh",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/run-watchdog.sh",
+        "mcp",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

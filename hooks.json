@@ -1,0 +1,52 @@
+{
+  "model-watchdog-session": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "exec ./scripts/run-watchdog.sh hook",
+        "timeout": 5
+      }
+    ]
+  },
+  "model-watchdog-pre-invocation": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "exec ./scripts/run-watchdog.sh hook",
+        "timeout": 5
+      }
+    ]
+  },
+  "model-watchdog-post-invocation": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "exec ./scripts/run-watchdog.sh hook",
+        "timeout": 5
+      }
+    ]
+  },
+  "model-watchdog-pre-tool": {
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent|run_command|swarm|run_workflow|read_file|view_file|view_code_item|view_file_outline|write_file|write_to_file|edit_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "exec ./scripts/run-watchdog.sh hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "model-watchdog-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "exec ./scripts/run-watchdog.sh hook",
+        "timeout": 5
+      }
+    ]
+  }
+}

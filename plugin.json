@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "model-watchdog",
+  "displayName": "Model Watchdog",
+  "version": "1.2.0",
+  "description": "Native Go model telemetry & opt-in active guard: monitors thinking token vitality, >64K cold context, backend variants, blind edits, and Pro routing.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Model Watchdog dashboard to inspect recent thinking health and backend routing",
+    "Check whether any of my recent conversations have cold context (>64K) and need /compact",
+    "Add a new degradation detection case to Model Watchdog and backtest it against 30 days of local logs"
+  ],
+  "author": {
+    "name": "threadshare",
+    "url": "https://github.com/threadshare"
+  },
+  "homepage": "https://github.com/threadshare/antigravity-model-watchdog",
+  "repository": "https://github.com/threadshare/antigravity-model-watchdog",
+  "license": "MIT",
+  "keywords": [
+    "monitoring",
+    "telemetry",
+    "thinking-tokens",
+    "compact",
+    "model-routing",
+    "guardrails",
+    "mcp-app"
+  ]
+}

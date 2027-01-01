@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="wd_logo_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="wd_logo_accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer frame: 30..226 with stroke 8 => visual bounds 26..230 (>=10.1% margin on all 4 sides) -->
+  <rect x="30" y="30" width="196" height="196" rx="44" fill="url(#wd_logo_bg)" stroke="url(#wd_logo_accent)" stroke-width="8"/>
+  <!-- Shield silhouette -->
+  <path d="M128 58 L182 78 V124 C182 160 158 188 128 200 C98 188 74 160 74 124 V78 Z" fill="#0B1120" stroke="#334155" stroke-width="4"/>
+  <!-- Telemetry heartbeat waveform -->
+  <path d="M60 132 H94 L109 94 L128 164 L146 110 L158 132 H196" fill="none" stroke="url(#wd_logo_accent)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Live status beacon -->
+  <circle cx="182" cy="76" r="11" fill="#22C55E" stroke="#0F172A" stroke-width="4"/>
+</svg>

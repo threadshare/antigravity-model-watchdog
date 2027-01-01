@@ -1,0 +1,597 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
+
+var CaseProRouting = CaseDef{
+	ID:           "pro_routing",
+	Title:        "Pro 档位防降级",
+	Subtitle:     "防止子代理 / Swarm / Workflow 传入 \"pro\" 别名时被静默降级至 Helium 及级联传染",
+	AllowProtect: true,
+	MonitorDesc:  "发现会话落入 Helium 或工具传入 \"pro\" 时仅记录事件并温和提醒，不改写任何工具参数。",
+	ProtectDesc:  "自动把 invoke_subagent(pro) 无感修正为 inherit、把 swarm(pro) 修正为父旗舰显示名，并在上游修复后自动休眠。",
+	StatusPill: func(probe ProbeCache, _ WatchdogConfig) *CaseStatusPill {
+		if !probe.ProbeKnown {
+			return &CaseStatusPill{Text: "等待首次会话探测", Tone: "neutral"}
+		}
+		if probe.BugActive {
+			return &CaseStatusPill{Text: fmt.Sprintf("当前服务端 \"pro\" → %s", probe.ProTarget), Tone: "warn"}
+		}
+		return &CaseStatusPill{Text: fmt.Sprintf("当前服务端 \"pro\" → %s (正常)", probe.ProTarget), Tone: "ok"}
+	},
+	OnSessionStart: proRoutingOnSessionStart,
+	OnPreInvoke:    proRoutingOnPreInvoke,
+	OnPreTool:      proRoutingOnPreTool,
+}
+
+var (
+	specializedSubagents = map[string]bool{"browser": true, "image-generator": true}
+
+	enAllowHeliumRe = regexp.MustCompile(`(?i)\b(use|allow|keep|switch\s+to|run\s+(?:on|with)|force|enable|test\s+(?:on|with))\s+(?:gemini[\s-]*)?helium\b`)
+	enClauseBlockRe = regexp.MustCompile(`(?i)\b(don['’]?t|do\s+not|didn['’]?t|did\s+not|never|not|avoid|stop|escape|block|without|why|how\s+come|prevent|accidentally|silently|unexpectedly)\b`)
+
+	zhAllowHeliumRe = regexp.MustCompile(`(?i)(使用|允许|切换到?|切到|保留|强制(?:使用|用|跑)?|指定(?:使用|用)?|改用|换成|用|跑在?)\s*(?:gemini[\s-]*)?helium(?:\b|[^a-zA-Z0-9_-]|$)`)
+	zhClauseBlockRe = regexp.MustCompile(`(不要|不用|别|禁止|避免|防止|不想|没让|没有|未|为什么|为何|怎么|咋|难道|是不是|被)`)
+
+	modelSelectionRe = regexp.MustCompile("(?i)<USER_SETTINGS_CHANGE>[\\s\\S]*?changed setting `Model Selection` from [^\\r\\n]+? to ([^.\\r\\n]+)\\.")
+
+	createConvRPCRe      = regexp.MustCompile(`(?i)(?:product\.v1\.)?ConversationService/CreateConversation\b`)
+	createConvActionRe   = regexp.MustCompile(`(?i)(?:curl(?:\.exe)?|Invoke-RestMethod|Invoke-WebRequest|\birm\b|\biwr\b|requests\.|urllib|httpx|fetch\s*\(|https?://|ANTIGRAVITY_LS_ADDRESS)`)
+	createConvModelProRe = regexp.MustCompile(`(?i)(?:\\*["']model\\*["']|\bmodel\b)\s*[:=]\s*\\*["']\s*pro\s*\\*["']`)
+
+	workflowProRe = regexp.MustCompile(`(?i)(?:\bmodel\s*=\s*[rfbu]{0,2}["']\s*pro\s*["']|[rfbu]{0,2}["']model["']\s*:\s*[rfbu]{0,2}["']\s*pro\s*["'])`)
+	lineContRe    = regexp.MustCompile("(?:\\\\|`)\r?\n")
+)
+
+func isProAlias(v any) bool       { return strings.EqualFold(normalizeArgString(v), "pro") }
+func isHeliumModel(m string) bool { return strings.Contains(strings.ToLower(trimUnicodeSpace(m)), "helium") }
+
+func clausePrefixBefore(s string, pos int) string {
+	const delims = "\n\r.!?;,。！？；，"
+	sub := s[:pos]
+	for idx := len(sub); idx > 0; {
+		r, size := utf8.DecodeLastRuneInString(sub[:idx])
+		if strings.ContainsRune(delims, r) {
+			return sub[idx:]
+		}
+		idx -= size
+	}
+	return sub
+}
+
+func clauseEndsWithQuestion(s string, endPos int) bool {
+	const stopChars = "\n\r.!?;。！？；"
+	for _, r := range s[endPos:] {
+		if r == '?' || r == '？' {
+			return true
+		}
+		if strings.ContainsRune(stopChars, r) {
+			return false
+		}
+	}
+	return false
+}
+
+func userExplicitlyRequestedHelium(input string) bool {
+	s := trimUnicodeSpace(input)
+	if s == "" || !strings.Contains(strings.ToLower(s), "helium") {
+		return false
+	}
+	for _, loc := range enAllowHeliumRe.FindAllStringIndex(s, -1) {
+		prefix := clausePrefixBefore(s, loc[0])
+		if !enClauseBlockRe.MatchString(prefix) && !zhClauseBlockRe.MatchString(prefix) && !clauseEndsWithQuestion(s, loc[1]) {
+			return true
+		}
+	}
+	for _, loc := range zhAllowHeliumRe.FindAllStringIndex(s, -1) {
+		prefix := clausePrefixBefore(s, loc[0])
+		if !zhClauseBlockRe.MatchString(prefix) && !enClauseBlockRe.MatchString(prefix) && !clauseEndsWithQuestion(s, loc[1]) {
+			return true
+		}
+	}
+	return false
+}
+
+type TranscriptTailInfo struct {
+	LastPlannerModel     string
+	UserPickedHeliumInUI bool
+}
+
+func readTranscriptTailInfo(transcriptPath string) TranscriptTailInfo {
+	p := trimUnicodeSpace(transcriptPath)
+	if p == "" {
+		return TranscriptTailInfo{}
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return TranscriptTailInfo{}
+	}
+	defer f.Close()
+
+	st, err := f.Stat()
+	if err != nil || st.Size() <= 0 {
+		return TranscriptTailInfo{}
+	}
+	size := st.Size()
+
+	var finalInfo TranscriptTailInfo
+	var finalDecidedUI bool
+	var finalSeekPos int64
+
+	for _, window := range []int64{64 * 1024, 256 * 1024, 1024 * 1024} {
+		seekPos := max(int64(0), size-window)
+		buf := make([]byte, size-seekPos)
+		n, err := f.ReadAt(buf, seekPos)
+		if n <= 0 && err != nil {
+			return TranscriptTailInfo{}
+		}
+		chunk := buf[:n]
+		if seekPos > 0 {
+			if nl := bytes.IndexByte(chunk, '\n'); nl >= 0 {
+				chunk = chunk[nl+1:]
+			} else if window < 1024*1024 && window < size {
+				continue
+			}
+		}
+		info, decidedUI := parseTranscriptLines(chunk)
+		finalInfo, finalDecidedUI, finalSeekPos = info, decidedUI, seekPos
+		if info.LastPlannerModel != "" || seekPos == 0 {
+			break
+		}
+	}
+
+	if isHeliumModel(finalInfo.LastPlannerModel) && !finalDecidedUI && finalSeekPos > 0 {
+		headLen := min(int64(32*1024), finalSeekPos)
+		headBuf := make([]byte, headLen)
+		if n, _ := f.ReadAt(headBuf, 0); n > 0 {
+			headChunk := headBuf[:n]
+			if lastNL := bytes.LastIndexByte(headChunk, '\n'); lastNL >= 0 {
+				headChunk = headChunk[:lastNL]
+			}
+			if headInfo, headDecided := parseTranscriptLines(headChunk); headDecided {
+				finalInfo.UserPickedHeliumInUI = headInfo.UserPickedHeliumInUI
+			}
+		}
+	}
+	return finalInfo
+}
+
+func parseTranscriptLines(chunk []byte) (TranscriptTailInfo, bool) {
+	var info TranscriptTailInfo
+	decidedUISetting := false
+	lines := bytes.Split(chunk, []byte{'\n'})
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := bytes.TrimSpace(stripBOM(lines[i]))
+		if len(line) == 0 {
+			continue
+		}
+		hasPlanner := info.LastPlannerModel == "" && bytes.Contains(line, []byte("PLANNER_RESPONSE"))
+		hasSetting := !decidedUISetting && bytes.Contains(line, []byte("USER_SETTINGS_CHANGE")) && bytes.Contains(line, []byte("Model Selection"))
+		if !hasPlanner && !hasSetting {
+			continue
+		}
+		var rec struct {
+			Type    string `json:"type"`
+			Model   string `json:"model"`
+			Content string `json:"content"`
+		}
+		if json.Unmarshal(line, &rec) != nil {
+			continue
+		}
+		if info.LastPlannerModel == "" && rec.Type == "PLANNER_RESPONSE" {
+			if m := trimUnicodeSpace(rec.Model); m != "" {
+				info.LastPlannerModel = m
+			}
+		}
+		if !decidedUISetting && rec.Type == "USER_INPUT" {
+			if matches := modelSelectionRe.FindAllStringSubmatch(rec.Content, -1); len(matches) > 0 {
+				decidedUISetting = true
+				info.UserPickedHeliumInUI = isHeliumModel(matches[len(matches)-1][1])
+			}
+		}
+		if info.LastPlannerModel != "" && decidedUISetting {
+			break
+		}
+	}
+	return info, decidedUISetting
+}
+
+func detectCreateConversationPro(commandLine string) bool {
+	if commandLine == "" || !strings.Contains(strings.ToLower(commandLine), "createconversation") {
+		return false
+	}
+	flat := lineContRe.ReplaceAllString(commandLine, " ")
+	if !createConvRPCRe.MatchString(flat) {
+		if !strings.Contains(strings.ToLower(flat), "/createconversation") || !createConvActionRe.MatchString(flat) {
+			return false
+		}
+	} else if !createConvActionRe.MatchString(flat) {
+		return false
+	}
+	return createConvModelProRe.MatchString(flat)
+}
+
+func stripPythonCommentsAndTripleStrings(src string) string {
+	isPyPrefix := func(b byte) bool {
+		switch b {
+		case 'r', 'R', 'f', 'F', 'b', 'B', 'u', 'U':
+			return true
+		default:
+			return false
+		}
+	}
+	var b strings.Builder
+	b.Grow(len(src))
+	var inQuote byte
+	var isRaw, triple bool
+
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		if inQuote != 0 {
+			if !isRaw && c == '\\' && i+1 < len(src) {
+				if !triple {
+					b.WriteByte(c)
+					b.WriteByte(src[i+1])
+				}
+				i++
+				continue
+			}
+			if triple {
+				if i+2 < len(src) && src[i] == inQuote && src[i+1] == inQuote && src[i+2] == inQuote {
+					b.WriteString(`""`)
+					i += 2
+					inQuote, isRaw, triple = 0, false, false
+				} else if c == '\n' {
+					b.WriteByte('\n')
+				}
+				continue
+			}
+			if c == inQuote {
+				inQuote, isRaw = 0, false
+			}
+			b.WriteByte(c)
+			continue
+		}
+		if c == '"' || c == '\'' {
+			rawFlag := false
+			for k := 1; k <= 2 && i-k >= 0 && isPyPrefix(src[i-k]); k++ {
+				if src[i-k] == 'r' || src[i-k] == 'R' {
+					rawFlag = true
+				}
+			}
+			if i+2 < len(src) && src[i+1] == c && src[i+2] == c {
+				inQuote, isRaw, triple = c, rawFlag, true
+				i += 2
+				continue
+			}
+			inQuote, isRaw = c, rawFlag
+			b.WriteByte(c)
+			continue
+		}
+		if c == '#' {
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+			if i < len(src) {
+				b.WriteByte('\n')
+			}
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+func detectWorkflowPro(script string) bool {
+	if script == "" || !strings.Contains(strings.ToLower(script), "pro") {
+		return false
+	}
+	return workflowProRe.MatchString(stripPythonCommentsAndTripleStrings(script))
+}
+
+func resolveWorkflowScriptPath(sp string, args map[string]any, payloadCwd string) string {
+	if sp == "" || filepath.IsAbs(sp) {
+		return sp
+	}
+	if argCwd := normalizeArgString(getArg(args, "Cwd", "cwd")); argCwd != "" && filepath.IsAbs(argCwd) {
+		return filepath.Join(argCwd, sp)
+	}
+	if base := trimUnicodeSpace(payloadCwd); base != "" && filepath.IsAbs(base) {
+		return filepath.Join(base, sp)
+	}
+	return sp
+}
+
+func proRoutingOnSessionStart(ctx *CaseContext, p HookPayload, mode ModuleMode) *HookEffect {
+	probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+	if mode == ModeProtect && !probe.BugActive && probe.ProbeKnown && probe.CleanSince > 0 && !probe.RetireNotified {
+		if ctx.NowUnix-probe.CleanSince >= defaultRetireAfterSec {
+			probe.RetireNotified = true
+			saveProbeCache(probe)
+			return &HookEffect{
+				UserMarkdown: fmt.Sprintf(
+					"> [!TIP]\n> **Model Watchdog：** 上游 `\"pro\"` 档位路由已连续 %d 天正常指向 **`%s`**（非 Helium），Pro 路由主动守护已自动进入零干预休眠状态（本提示仅出现一次）。",
+					max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400),
+					probe.ProTarget,
+				),
+			}
+		}
+	}
+	return nil
+}
+
+func proRoutingOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *HookEffect {
+	probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+	if !probe.BugActive {
+		return nil
+	}
+	tail := readTranscriptTailInfo(p.TranscriptPath)
+	if tail.LastPlannerModel == "" {
+		return nil
+	}
+	if !isHeliumModel(tail.LastPlannerModel) {
+		ClearCooldown(p.ConversationID, "helium_tripwire")
+		return nil
+	}
+	if tail.UserPickedHeliumInUI || userExplicitlyRequestedHelium(p.LastUserInput) ||
+		GetCooldownUnix(p.ConversationID, "helium_tripwire") != 0 {
+		return nil
+	}
+
+	SetCooldownUnix(p.ConversationID, "helium_tripwire", ctx.NowUnix)
+	proTarget := probe.ProTarget
+	if proTarget == "" {
+		proTarget = "gemini-helium-tiered-xhigh"
+	}
+	RecordEvent(WatchdogEvent{
+		Module:         "pro_routing",
+		Mode:           string(mode),
+		Action:         "warn",
+		Severity:       "warning",
+		ConversationID: p.ConversationID,
+		ModelStr:       tail.LastPlannerModel,
+		Summary:        fmt.Sprintf("会话意外运行在 Helium (%s)", tail.LastPlannerModel),
+		Detail:         fmt.Sprintf("当前 'pro' 别名映射至 %s", proTarget),
+	})
+
+	modeHint := "当前处于「仅监控」模式，可在 Watchdog 面板开启「Pro 档位主动守护」自动拦截修复。"
+	agentNote := ""
+	if mode == ModeProtect {
+		modeHint = "「Pro 档位主动守护」已启用，将自动阻止向子代理传染；请在模型选择器切回目标旗舰模型。"
+		agentNote = fmt.Sprintf("[model-watchdog] Previous step ran on '%s'. Do not pass 'pro' to subagents, workflows, or CreateConversation.", tail.LastPlannerModel)
+	}
+	return &HookEffect{
+		AgentNote: agentNote,
+		UserMarkdown: fmt.Sprintf(
+			"> [!WARNING]\n> **Model Watchdog：** 上一轮会话运行在 **`%s`**（当前服务端 `\"pro\"` 别名映射至 `%s`）。%s",
+			tail.LastPlannerModel, proTarget, modeHint,
+		),
+	}
+}
+
+func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *ToolEffect {
+	tool := strings.ToLower(trimUnicodeSpace(p.ToolCall.Name))
+	if tool != "invoke_subagent" && tool != "swarm" && tool != "run_workflow" && tool != "run_command" {
+		return nil
+	}
+	args := p.ToolCall.Args
+	if args == nil {
+		args = map[string]any{}
+	}
+
+	switch tool {
+	case "run_command":
+		cmd := normalizeArgString(getArg(args, "CommandLine", "commandLine"))
+		if !detectCreateConversationPro(cmd) {
+			return nil
+		}
+		probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+		if !probe.BugActive {
+			return nil
+		}
+		proTarget := probe.ProTarget
+		if proTarget == "" {
+			proTarget = "gemini-helium-tiered-xhigh"
+		}
+		if mode == ModeMonitor {
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
+				ConversationID: p.ConversationID, ModelStr: proTarget,
+				Summary: "监控到 CreateConversation 传入 model='pro'（仅监控未拦截）",
+			})
+			return nil
+		}
+		tail := readTranscriptTailInfo(p.TranscriptPath)
+		suggestion := "an explicit model ID matching your active conversation"
+		if tail.LastPlannerModel != "" && !isHeliumModel(tail.LastPlannerModel) {
+			suggestion = fmt.Sprintf("'%s'", tail.LastPlannerModel)
+		}
+		RecordEvent(WatchdogEvent{
+			Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+			ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+			Summary: "已拦截 CreateConversation(model='pro') 防降级至 Helium",
+		})
+		return &ToolEffect{
+			Decision: "deny",
+			Reason:   fmt.Sprintf("Blocked by Model Watchdog (Pro Routing Protection): model='pro' in CreateConversation routes to '%s'. Re-run with %s (or 'flash' if intended).", proTarget, suggestion),
+		}
+
+	case "run_workflow":
+		script := normalizeArgString(getArg(args, "Script", "script"))
+		if script == "" {
+			if sp := normalizeArgString(getArg(args, "ScriptPath", "scriptPath")); sp != "" {
+				resolved := resolveWorkflowScriptPath(sp, args, p.Cwd)
+				if st, err := os.Stat(resolved); err == nil && !st.IsDir() && st.Size() <= 512*1024 {
+					if b, err := os.ReadFile(resolved); err == nil {
+						script = string(stripBOM(b))
+					}
+				}
+			}
+		}
+		if !detectWorkflowPro(script) {
+			return nil
+		}
+		probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+		if !probe.BugActive {
+			return nil
+		}
+		proTarget := probe.ProTarget
+		if proTarget == "" {
+			proTarget = "gemini-helium-tiered-xhigh"
+		}
+		if mode == ModeMonitor {
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
+				ConversationID: p.ConversationID, ModelStr: proTarget,
+				Summary: "监控到 run_workflow 脚本使用 model='pro'（仅监控未拦截）",
+			})
+			return nil
+		}
+		tail := readTranscriptTailInfo(p.TranscriptPath)
+		hint := "omit model to inherit the active conversation's model"
+		if tail.LastPlannerModel != "" && !isHeliumModel(tail.LastPlannerModel) {
+			hint = fmt.Sprintf("omit model (inherit) or pass '%s'", tail.LastPlannerModel)
+		}
+		RecordEvent(WatchdogEvent{
+			Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+			ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+			Summary: "已拦截 run_workflow(model='pro') 防降级至 Helium",
+		})
+		return &ToolEffect{
+			Decision: "deny",
+			Reason:   fmt.Sprintf("Blocked by Model Watchdog (Pro Routing Protection): model='pro' in run_workflow routes to '%s'. Please %s.", proTarget, hint),
+		}
+
+	case "invoke_subagent":
+		rawModel := normalizeArgString(getArg(args, "Model", "model"))
+		typeName := strings.ToLower(normalizeArgString(getArg(args, "TypeName", "typeName")))
+		if specializedSubagents[typeName] && !isProAlias(rawModel) {
+			return nil
+		}
+		if rawModel != "" && !strings.EqualFold(rawModel, "pro") && !strings.EqualFold(rawModel, "inherit") {
+			return nil
+		}
+		probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+		if !probe.BugActive {
+			return nil
+		}
+		tail := readTranscriptTailInfo(p.TranscriptPath)
+		parentOnUnexpectedHelium := isHeliumModel(tail.LastPlannerModel) &&
+			!tail.UserPickedHeliumInUI && !userExplicitlyRequestedHelium(p.LastUserInput)
+
+		if mode == ModeMonitor {
+			if strings.EqualFold(rawModel, "pro") || parentOnUnexpectedHelium {
+				RecordEvent(WatchdogEvent{
+					Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
+					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+					Summary: fmt.Sprintf("监控到子代理潜在 Helium 降级（Model=%q, 父会话=%s，仅监控未改写）", rawModel, tail.LastPlannerModel),
+				})
+			}
+			return nil
+		}
+
+		if strings.EqualFold(rawModel, "pro") {
+			if parentOnUnexpectedHelium {
+				RecordEvent(WatchdogEvent{
+					Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+					Summary: "已阻止 Helium 父会话上的 invoke_subagent(Model='pro')",
+				})
+				return &ToolEffect{
+					Decision: "deny",
+					Reason:   fmt.Sprintf("Blocked by Model Watchdog: both Model='pro' and parent session ('%s') resolve to Helium. Ask the user to switch their UI model picker first.", tail.LastPlannerModel),
+				}
+			}
+			modelKey := "Model"
+			if _, hasLower := args["model"]; hasLower {
+				if _, hasPascal := args["Model"]; !hasPascal {
+					modelKey = "model"
+				}
+			}
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeProtect), Action: "rewrite", Severity: "info",
+				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+				Summary: "已自动将 invoke_subagent(Model='pro') 无感修正为 'inherit'",
+			})
+			return &ToolEffect{Decision: "allow", Overwrite: map[string]any{modelKey: "inherit"}}
+		}
+		if parentOnUnexpectedHelium {
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+				Summary: "已阻止意外 Helium 父会话向子代理级联传染",
+			})
+			return &ToolEffect{
+				Decision: "deny",
+				Reason:   fmt.Sprintf("Blocked by Model Watchdog to prevent Helium cascade: parent chat is running on '%s'. Alert the user to switch their UI model picker first.", tail.LastPlannerModel),
+			}
+		}
+
+	case "swarm":
+		action := strings.ToLower(normalizeArgString(getArg(args, "action", "Action")))
+		rawModel := normalizeArgString(getArg(args, "model", "Model"))
+		if !strings.EqualFold(rawModel, "pro") && !((action == "add" || action == "model") && rawModel == "") {
+			return nil
+		}
+		probe := getProbeState(p.TranscriptPath, p.ConversationID, false, ctx.NowUnix)
+		if !probe.BugActive {
+			return nil
+		}
+		tail := readTranscriptTailInfo(p.TranscriptPath)
+		parentOnUnexpectedHelium := isHeliumModel(tail.LastPlannerModel) &&
+			!tail.UserPickedHeliumInUI && !userExplicitlyRequestedHelium(p.LastUserInput)
+
+		if mode == ModeMonitor {
+			if strings.EqualFold(rawModel, "pro") || ((action == "add" || action == "model") && rawModel == "" && parentOnUnexpectedHelium) {
+				RecordEvent(WatchdogEvent{
+					Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
+					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+					Summary: fmt.Sprintf("监控到 Swarm 潜在 Helium 路由（action=%s, model=%q，仅监控未改写）", action, rawModel),
+				})
+			}
+			return nil
+		}
+
+		if strings.EqualFold(rawModel, "pro") {
+			if !parentOnUnexpectedHelium && tail.LastPlannerModel != "" {
+				if display := probe.DisplayByModelID[tail.LastPlannerModel]; display != "" {
+					RecordEvent(WatchdogEvent{
+						Module: "pro_routing", Mode: string(ModeProtect), Action: "rewrite", Severity: "info",
+						ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+						Summary: fmt.Sprintf("已自动将 swarm(model='pro') 修正为父旗舰 '%s'", display),
+					})
+					return &ToolEffect{Decision: "allow", Overwrite: map[string]any{"model": display}}
+				}
+			}
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+				Summary: "已拦截 swarm(model='pro') 防降级至 Helium",
+			})
+			return &ToolEffect{
+				Decision: "deny",
+				Reason:   "Blocked by Model Watchdog: model='pro' in swarm routes to Helium. Omit 'model' to inherit the active model.",
+			}
+		}
+		if (action == "add" || action == "model") && rawModel == "" && parentOnUnexpectedHelium {
+			RecordEvent(WatchdogEvent{
+				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
+				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
+				Summary: "已阻止意外 Helium 主会话派生 Swarm Worker",
+			})
+			return &ToolEffect{
+				Decision: "deny",
+				Reason:   fmt.Sprintf("Blocked by Model Watchdog: coordinator chat is unexpectedly running on '%s'. Alert the user to switch their UI model picker first.", tail.LastPlannerModel),
+			}
+		}
+	}
+	return nil
+}
