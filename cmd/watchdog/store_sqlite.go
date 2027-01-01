@@ -548,3 +548,44 @@ func walkModelMappings(data []byte, depth int, out map[string]string) {
 		}
 	}
 }
+
+// extractMaxParallelTools decodes executor_metadata field 10 -> field 3 -> field 30 (max_parallel_tools).
+// In Antigravity Desktop v2.43.1, embedded default "max-parallel-tools": -1 is rejected by unsigned range
+// validation, omitting field 30 (proto3 default 0 => strictly serial 1-at-a-time tool dispatch).
+// Fixed clients (e.g. agy CLI v1.6.5+) populate field 30 = 16.
+func extractMaxParallelTools(data []byte) (int64, bool) {
+	outer, ok := parseProtoFields(data)
+	if !ok {
+		return 0, false
+	}
+	for _, f10 := range outer {
+		if f10.num != 10 || f10.wireType != protowire.BytesType {
+			continue
+		}
+		sub10, ok := parseProtoFields(f10.bytesVal)
+		if !ok {
+			continue
+		}
+		for _, f3 := range sub10 {
+			if f3.num != 3 || f3.wireType != protowire.BytesType {
+				continue
+			}
+			cfgFields, ok := parseProtoFields(f3.bytesVal)
+			if !ok || len(cfgFields) < 2 {
+				continue
+			}
+			for _, cf := range cfgFields {
+				if cf.num == 30 && cf.wireType == protowire.VarintType {
+					val := int64(cf.varint)
+					if val > 0 {
+						return val, true
+					}
+					return 0, true
+				}
+			}
+			// f10.f3 is present and valid, but field 30 was omitted (proto3 0 => serial fallback)
+			return 0, true
+		}
+	}
+	return 0, false
+}

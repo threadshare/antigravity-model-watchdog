@@ -11,7 +11,7 @@ VERSION=""
 if [ -f "${ROOT_DIR}/plugin.json" ]; then
   VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${ROOT_DIR}/plugin.json" 2>/dev/null | head -n 1)"
 fi
-[ -z "$VERSION" ] && VERSION="1.3.2"
+[ -z "$VERSION" ] && VERSION="1.4.0"
 REPO="threadshare/antigravity-model-watchdog"
 
 if [ -x "${ROOT_DIR}/bin/watchdog" ]; then

@@ -42,6 +42,16 @@ func DetectBackendVariantMismatchBilingual(modelLabel, modelStr string) (bool, s
 			fmt.Sprintf("疑似切换轻量版模型：你在界面选的是 %s，后台实际运行的是 %s", modelLabel, modelStr),
 			fmt.Sprintf("Lightweight variant swap: you picked %s, but the backend ran %s", modelLabel, modelStr)
 	}
+	uiPickedNonLowTier := !strings.Contains(lbl, "(low)") && !strings.HasSuffix(lbl, " low") &&
+		(strings.Contains(lbl, "(high)") || strings.Contains(lbl, "(xhigh)") ||
+			strings.Contains(lbl, "(extra)") || strings.Contains(lbl, "(max)") ||
+			strings.Contains(lbl, "(medium)") || strings.Contains(lbl, "orchestrator"))
+	backendIsLowTier := strings.HasSuffix(mstr, "-low") || strings.Contains(mstr, "-low-") || strings.Contains(mstr, "-tiered-low")
+	if uiPickedNonLowTier && backendIsLowTier {
+		return true,
+			fmt.Sprintf("疑似暗降推理档位：你在界面选的是 %s，后台实际运行的是低档位模型 %s", modelLabel, modelStr),
+			fmt.Sprintf("Tier downgrade detected: you picked %s, but the backend ran low-tier %s", modelLabel, modelStr)
+	}
 	return false, "", ""
 }
 

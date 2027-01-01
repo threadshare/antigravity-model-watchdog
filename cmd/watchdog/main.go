@@ -138,10 +138,12 @@ func runStatusCLI(args []string) int {
 	fmt.Printf("L1 Cache Sync    : %.2f ms (%d cached DBs, %d incrementally parsed, %d unique turns)\n",
 		snap.SyncMs, snap.CachedDBCount, snap.ReindexedDBCount, snap.TotalTurns)
 	fmt.Printf("Schema Guard     : healthy=%v\n", snap.SchemaHealthy)
-	fmt.Printf("Tier Probe (1h)  : pro -> %q (bugActive=%v)\n", snap.Probe.ProTarget, snap.Probe.BugActive)
-	fmt.Printf("7-Day Vitality   : %d turns | think/out=%.1f%% (14d base %.1f%%) | High/XHigh 0-think=%d sess (%d turns) | Medium/subagent 0-think=%d sess (%d turns) | med TTFT=%.1fs | %.0f tok/s\n",
+	fmt.Printf("Tier Probe (1h)  : pro -> %q (bugActive=%v) | maxParallelTools=%d (serialBug=%v)\n",
+		snap.Probe.ProTarget, snap.Probe.BugActive, snap.Probe.MaxParallelTools, snap.Probe.SerialToolsBug)
+	fmt.Printf("7-Day Vitality   : %d turns | think/out=%.1f%% (14d base %.1f%%) | High/XHigh 0-think=%d sess (%d turns) | shallow-loop=%d sess (%d hits) | Medium/subagent 0-think=%d sess (%d turns) | med TTFT=%.1fs | %.0f tok/s\n",
 		snap.KPI7d.Requests, snap.KPI7d.ThinkRatioPct, snap.KPI7d.BaselineThinkRatioPct,
 		snap.KPI7d.StrictZeroSessions, snap.KPI7d.StrictZeroTurns,
+		snap.KPI7d.ShallowLoopSessions, snap.KPI7d.ShallowLoopHits,
 		snap.KPI7d.AdaptiveZeroSessions, snap.KPI7d.AdaptiveZeroTurns,
 		snap.KPI7d.MedTTFTSec, snap.KPI7d.MedDecodeTps)
 	fmt.Println("\nRegistered Cases (default = monitor):")
@@ -168,8 +170,8 @@ func runProbeCLI(args []string) int {
 		fmt.Println(string(b))
 		return 0
 	}
-	fmt.Printf("Pro -> %q | Flash -> %q | FlashLite -> %q | heliumRedirect=%v | source=%s\n",
-		st.ProTarget, st.FlashTarget, st.FlashLiteTarget, st.BugActive, st.SourceDB)
+	fmt.Printf("Pro -> %q | Flash -> %q | FlashLite -> %q | heliumRedirect=%v | maxParallelTools=%d (serialBug=%v) | source=%s\n",
+		st.ProTarget, st.FlashTarget, st.FlashLiteTarget, st.BugActive, st.MaxParallelTools, st.SerialToolsBug, st.SourceDB)
 	return 0
 }
 

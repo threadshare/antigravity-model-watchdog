@@ -705,3 +705,339 @@ func TestBacktestAliasesAndExtraThinkingTierLabels(t *testing.T) {
 		t.Fatalf("expected metric=think_tokens op=eq not to match non-zero thinking turn")
 	}
 }
+
+func encodeSyntheticExecutorConfigBlob(includeField30 bool, maxParallel uint64) []byte {
+	var f3 []byte
+	f3 = protowire.AppendTag(f3, 1, protowire.VarintType)
+	f3 = protowire.AppendVarint(f3, 0)
+	f3 = protowire.AppendTag(f3, 20, protowire.VarintType)
+	f3 = protowire.AppendVarint(f3, 10)
+	if includeField30 {
+		f3 = protowire.AppendTag(f3, 30, protowire.VarintType)
+		f3 = protowire.AppendVarint(f3, maxParallel)
+	}
+
+	var f10 []byte
+	f10 = protowire.AppendTag(f10, 3, protowire.BytesType)
+	f10 = protowire.AppendBytes(f10, f3)
+
+	var outer []byte
+	outer = protowire.AppendTag(outer, 10, protowire.BytesType)
+	outer = protowire.AppendBytes(outer, f10)
+	return outer
+}
+
+func TestShallowThinkingLoopStreakAndXHighGuidance(t *testing.T) {
+	setupIsolatedEnv(t)
+	bs := BaselineStore{SchemaHealthy: true}
+	cfg := DefaultConfig()
+	st := SessionHotState{ConversationID: "conv-shallow-xhigh"}
+	ctx := &CaseContext{NowUnix: time.Now().Unix(), Config: cfg, Session: &st, Baselines: bs}
+	payload := HookPayload{ConversationID: st.ConversationID}
+
+	shallowTurn := GenTurnMetric{
+		ConversationID:   st.ConversationID,
+		ModelLabel:       "Gemini Neon (XHigh)",
+		ModelStr:         "gemini-4-neon-xhigh",
+		OutTok:           600,
+		ThinkTok:         45,
+		ThinkRatio:       45.0 / 600.0,
+		SchemaConsistent: true,
+	}
+
+	// Steps 1..3 (default shallow_streak=4) must NOT fire yet
+	for step := 1; step <= 3; step++ {
+		if ef := zeroThinkingOnTurnMetric(ctx, payload, shallowTurn, ModeProtect); ef != nil {
+			t.Fatalf("step %d (<4 streak) must not fire early, got %+v", step, ef)
+		}
+	}
+	// If a healthy deep-thinking turn arrives, streak MUST reset to 0!
+	healthyTurn := shallowTurn
+	healthyTurn.ThinkTok = 420
+	healthyTurn.ThinkRatio = 420.0 / 600.0
+	if ef := zeroThinkingOnTurnMetric(ctx, payload, healthyTurn, ModeProtect); ef != nil || st.ShallowThinkStreak != 0 {
+		t.Fatalf("healthy deep-thinking turn must reset ShallowThinkStreak to 0, got streak=%d ef=%+v", st.ShallowThinkStreak, ef)
+	}
+
+	// Now 4 consecutive shallow turns -> must auto-brake in Protect mode with XHigh thinkingLevel:100 guidance
+	var hitEf *HookEffect
+	for step := 1; step <= 4; step++ {
+		hitEf = zeroThinkingOnTurnMetric(ctx, payload, shallowTurn, ModeProtect)
+	}
+	if hitEf == nil || !hitEf.Terminate {
+		t.Fatalf("4th consecutive shallow XHigh turn in Protect mode must pause execution, got %+v", hitEf)
+	}
+	if !strings.Contains(hitEf.UserMarkdown, "thinkingLevel: 100") || !strings.Contains(hitEf.UserMarkdown, "High") {
+		t.Fatalf("expected XHigh shallow-loop guidance mentioning thinkingLevel: 100 and High fallback, got %q", hitEf.UserMarkdown)
+	}
+	if st.ShallowThinkStreak != 0 {
+		t.Fatalf("streak counter must reset after firing so a single subsequent turn does not re-fire immediately")
+	}
+
+	// Verify shallow_streak=0 disables shallow-loop check while keeping ThinkTok==0 detection active
+	ctx.Config.SetParamInt("zero_thinking.shallow_streak", 0)
+	for step := 1; step <= 5; step++ {
+		if ef := zeroThinkingOnTurnMetric(ctx, payload, shallowTurn, ModeProtect); ef != nil {
+			t.Fatalf("shallow_streak=0 must disable shallow-loop firing, got %+v", ef)
+		}
+	}
+}
+
+func TestExecutorParallelProbeAndFixedFiveDimensionRadarContract(t *testing.T) {
+	// Radar & BuiltinCases must stay anchored at the 5 orthogonal AI quality pillars
+	if len(BuiltinCases) != 5 {
+		t.Fatalf("BuiltinCases must remain fixed at the 5 core AI quality pillars (never proliferate radar dots per sub-check), got %d", len(BuiltinCases))
+	}
+
+	// Desktop v2.43.1 omits f10.f3.f30 (max-parallel-tools=-1 dropped -> 0)
+	desktopBlob := encodeSyntheticExecutorConfigBlob(false, 0)
+	lim, ok := extractMaxParallelTools(desktopBlob)
+	if !ok || lim != 0 {
+		t.Fatalf("expected omitted f10.f3.f30 to decode as (0, true), got (%d, %v)", lim, ok)
+	}
+
+	// agy CLI v1.6.5+ populates f10.f3.f30 = 16
+	cliBlob := encodeSyntheticExecutorConfigBlob(true, 16)
+	limCLI, okCLI := extractMaxParallelTools(cliBlob)
+	if !okCLI || limCLI != 16 {
+		t.Fatalf("expected CLI f10.f3.f30=16 to decode as (16, true), got (%d, %v)", limCLI, okCLI)
+	}
+}
+
+func TestBackendVariantCatchesLowTierDowngradeAndMigrationString(t *testing.T) {
+	// Dormant Mendel traffic-migration target "chat-gemini-3.1-pro-low"
+	if mm, _ := DetectBackendVariantMismatch("Gemini Neon (XHigh)", "chat-gemini-3.1-pro-low"); !mm {
+		t.Fatalf("expected Neon XHigh -> chat-gemini-3.1-pro-low migration downgrade to be caught")
+	}
+	if mm, _ := DetectBackendVariantMismatch("Gemini 3.1 Pro (High)", "chat-gemini-3.1-pro-low"); !mm {
+		t.Fatalf("expected High -> chat-gemini-3.1-pro-low same-family tier downgrade to be caught")
+	}
+	if mm, _ := DetectBackendVariantMismatch("Gemini Neon (High)", "gemini-4-neon-tiered-low"); !mm {
+		t.Fatalf("expected Neon High -> gemini-4-neon-tiered-low downgrade to be caught")
+	}
+	// Explicit (Low) UI choice must NEVER false-positive
+	if mm, _ := DetectBackendVariantMismatch("Gemini Hydrogen (Low)", "gemini-4-hydrogen-low"); mm {
+		t.Fatalf("explicit (Low) UI selection must not trigger tier-downgrade mismatch")
+	}
+}
+
+func encodeFullE2EGenMetadataBlob(modelLabel, modelStr, reqID string, uncachedIn, cachedIn, outTok, thinkTok, visTok uint64) []byte {
+	var u []byte
+	u = protowire.AppendTag(u, 2, protowire.VarintType)
+	u = protowire.AppendVarint(u, uncachedIn)
+	u = protowire.AppendTag(u, 3, protowire.VarintType)
+	u = protowire.AppendVarint(u, outTok)
+	u = protowire.AppendTag(u, 5, protowire.VarintType)
+	u = protowire.AppendVarint(u, cachedIn)
+	u = protowire.AppendTag(u, 9, protowire.VarintType)
+	u = protowire.AppendVarint(u, thinkTok)
+	u = protowire.AppendTag(u, 10, protowire.VarintType)
+	u = protowire.AppendVarint(u, visTok)
+
+	var kv []byte
+	kv = protowire.AppendTag(kv, 1, protowire.BytesType)
+	kv = protowire.AppendString(kv, "request_id")
+	kv = protowire.AppendTag(kv, 2, protowire.BytesType)
+	kv = protowire.AppendString(kv, reqID)
+
+	var inner []byte
+	inner = protowire.AppendTag(inner, 4, protowire.BytesType)
+	inner = protowire.AppendBytes(inner, u)
+	inner = protowire.AppendTag(inner, 19, protowire.BytesType)
+	inner = protowire.AppendString(inner, modelStr)
+	inner = protowire.AppendTag(inner, 20, protowire.BytesType)
+	inner = protowire.AppendBytes(inner, kv)
+	inner = protowire.AppendTag(inner, 21, protowire.BytesType)
+	inner = protowire.AppendString(inner, modelLabel)
+
+	var outer []byte
+	outer = protowire.AppendTag(outer, 1, protowire.BytesType)
+	outer = protowire.AppendBytes(outer, inner)
+	return outer
+}
+
+func encodeSyntheticExecutorFullBlob(proTarget string, includeField30 bool, maxParallel uint64) []byte {
+	makePair := func(label, modelID string) []byte {
+		var sub []byte
+		sub = protowire.AppendTag(sub, 1, protowire.BytesType)
+		sub = protowire.AppendString(sub, modelID)
+		var pair []byte
+		pair = protowire.AppendTag(pair, 1, protowire.BytesType)
+		pair = protowire.AppendString(pair, label)
+		pair = protowire.AppendTag(pair, 2, protowire.BytesType)
+		pair = protowire.AppendBytes(pair, sub)
+		return pair
+	}
+	blob := encodeSyntheticExecutorConfigBlob(includeField30, maxParallel)
+	var mappingContainer []byte
+	for _, kv := range [][2]string{
+		{"pro", proTarget},
+		{"flash", "gemini-4-hydrogen-tiered-high"},
+		{"Gemini Neon (XHigh)", "gemini-4-neon-xhigh"},
+	} {
+		mappingContainer = protowire.AppendTag(mappingContainer, 1, protowire.BytesType)
+		mappingContainer = protowire.AppendBytes(mappingContainer, makePair(kv[0], kv[1]))
+	}
+	blob = protowire.AppendTag(blob, 5, protowire.BytesType)
+	blob = protowire.AppendBytes(blob, mappingContainer)
+	return blob
+}
+
+// TestE2EMultiProcessLifecycleHookToMCPDashboard exercises the REAL compiled watchdog binary across
+// independent OS subprocesses:
+//   1. MCP subprocess `app_update_config` configuring Protect mode & custom shallow-thinking params on disk
+//   2. Real SQLite conversation DB writes turn-by-turn
+//   3. Separate `watchdog hook` OS subprocesses (`PostInvocation` + interleaved `Stop`, including `Stop`
+//      firing BEFORE `PostInvocation` to prove unseen rows/streaks are never swallowed)
+//   4. 4-step XHigh shallow-thinking auto-brake (`terminationBehavior: "terminate"` + `thinkingLevel: 100` hint)
+//   5. `/compact` token drop + silent `"chat-gemini-3.1-pro-low"` downgrade caught by `backend_variant`
+//   6. MCP subprocess `app_get_dashboard` returning complete 5-case snapshot, KPI counts, probe, and events
+func TestE2EMultiProcessLifecycleHookToMCPDashboard(t *testing.T) {
+	tmp := setupIsolatedEnv(t)
+	binPath := buildTestWatchdogBinary(t, tmp)
+
+	pluginData := filepath.Join(tmp, "e2e_plugin_data")
+	convDir := filepath.Join(tmp, "e2e_conversations")
+	_ = os.MkdirAll(pluginData, 0o755)
+	_ = os.MkdirAll(convDir, 0o755)
+
+	baseEnv := append(os.Environ(),
+		"PLUGIN_DATA="+pluginData,
+		"WATCHDOG_CONV_DIR="+convDir,
+	)
+
+	callMCPSubprocess := func(rpcLine string) string {
+		t.Helper()
+		cmd := exec.Command(binPath, "mcp")
+		cmd.Env = baseEnv
+		cmd.Stdin = strings.NewReader(rpcLine + "\n")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("mcp subprocess failed: %v\n%s", err, string(out))
+		}
+		return strings.TrimSpace(string(out))
+	}
+
+	callHookSubprocess := func(payload HookPayload) map[string]any {
+		t.Helper()
+		rawIn, _ := json.Marshal(payload)
+		cmd := exec.Command(binPath, "hook")
+		cmd.Env = baseEnv
+		cmd.Stdin = bytes.NewReader(rawIn)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("hook subprocess (%s) failed: %v\n%s", payload.HookEventName, err, string(out))
+		}
+		var parsed map[string]any
+		if jerr := json.Unmarshal(bytes.TrimSpace(out), &parsed); jerr != nil {
+			t.Fatalf("invalid hook JSON stdout %q: %v", string(out), jerr)
+		}
+		return parsed
+	}
+
+	// Step 1: Enable Protect mode on zero_thinking and set locale="zh" via real MCP server tool call
+	cfgResp := callMCPSubprocess(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"app_update_config","arguments":{"setLocale":"zh","setMode":{"caseId":"zero_thinking","mode":"protect"},"setParam":{"key":"zero_thinking.shallow_streak","value":3}}}}`)
+	if !strings.Contains(cfgResp, `"zero_thinking":"protect"`) {
+		t.Fatalf("MCP app_update_config did not persist zero_thinking=protect: %s", cfgResp)
+	}
+
+	// Step 2: Create real SQLite DB with gen_metadata, steps, and Desktop-style executor_metadata (f30 omitted)
+	convID := "e2e-conv-xhigh-loop"
+	dbPath := filepath.Join(convDir, convID+".db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer db.Close()
+	_, _ = db.Exec(`
+		CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+		CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB);
+		CREATE TABLE executor_metadata (idx INTEGER PRIMARY KEY, data BLOB);
+	`)
+	execBlob := encodeSyntheticExecutorFullBlob("gemini-helium-tiered-xhigh", false, 0)
+	if _, err := db.Exec(`INSERT INTO executor_metadata (idx, data) VALUES (1, ?);`, execBlob); err != nil {
+		t.Fatalf("insert executor_metadata: %v", err)
+	}
+
+	insertTurn := func(idx int, label, modelStr string, uncachedIn, cachedIn, outTok, thinkTok uint64) {
+		t.Helper()
+		blob := encodeFullE2EGenMetadataBlob(label, modelStr, fmt.Sprintf("req-%d", idx), uncachedIn, cachedIn, outTok, thinkTok, outTok-thinkTok)
+		if _, err := db.Exec(`INSERT INTO gen_metadata (idx, data) VALUES (?, ?);`, idx, blob); err != nil {
+			t.Fatalf("insert gen_metadata %d: %v", idx, err)
+		}
+	}
+
+	// Turn 1 (warm KV cache: 2K uncached + 68K cached = 70K; shallow 1/3): 500 out, 40 think
+	insertTurn(1, "Gemini Neon (XHigh)", "gemini-4-neon-xhigh", 2000, 68000, 500, 40)
+	r1 := callHookSubprocess(HookPayload{HookEventName: "PostInvocation", ConversationID: convID})
+	if len(r1) != 0 {
+		t.Fatalf("Turn 1 (streak 1/3) expected empty hook response, got %v", r1)
+	}
+	_ = callHookSubprocess(HookPayload{HookEventName: "Stop", ConversationID: convID})
+
+	// Turn 2 (shallow 2/3): Deliberately fire Stop BEFORE PostInvocation to prove Stop never swallows unseen row!
+	insertTurn(2, "Gemini Neon (XHigh)", "gemini-4-neon-xhigh", 2500, 77500, 520, 50)
+	stopEarly := callHookSubprocess(HookPayload{HookEventName: "Stop", ConversationID: convID})
+	if len(stopEarly) != 0 {
+		t.Fatalf("Stop hook must always return {}, got %v", stopEarly)
+	}
+	r2 := callHookSubprocess(HookPayload{HookEventName: "PostInvocation", ConversationID: convID})
+	if len(r2) != 0 {
+		t.Fatalf("Turn 2 (streak 2/3) expected empty hook response, got %v", r2)
+	}
+
+	// Verify cursor.json on disk actually persisted shallowThinkStreak == 2 across OS processes
+	cursorRaw, err := os.ReadFile(filepath.Join(pluginData, "sessions", convID, "cursor.json"))
+	if err != nil || !strings.Contains(string(cursorRaw), `"shallowThinkStreak":2`) {
+		t.Fatalf("expected cursor.json on disk to hold shallowThinkStreak=2, got err=%v body=%s", err, string(cursorRaw))
+	}
+
+	// Turn 3 (shallow 3/3 -> hits configured streak=3!): PostInvocation subprocess #3 MUST auto-brake!
+	insertTurn(3, "Gemini Neon (XHigh)", "gemini-4-neon-xhigh", 3000, 87000, 610, 35)
+	r3 := callHookSubprocess(HookPayload{HookEventName: "PostInvocation", ConversationID: convID})
+	if r3["terminationBehavior"] != "terminate" {
+		t.Fatalf("Turn 3 (streak 3/3 in Protect mode) expected terminationBehavior=terminate, got %v", r3)
+	}
+	r3JSON, _ := json.Marshal(r3)
+	if !strings.Contains(string(r3JSON), "thinkingLevel: 100") {
+		t.Fatalf("Turn 3 auto-brake output missing XHigh thinkingLevel: 100 guidance: %s", string(r3JSON))
+	}
+
+	// Turn 4: User ran /compact (totalIn dropped 90K -> 22K), AND backend silently migrated to "chat-gemini-3.1-pro-low"
+	insertTurn(4, "Gemini Neon (XHigh)", "chat-gemini-3.1-pro-low", 4000, 18000, 480, 260)
+	r4 := callHookSubprocess(HookPayload{HookEventName: "PostInvocation", ConversationID: convID})
+	r4JSON, _ := json.Marshal(r4)
+	if r4["terminationBehavior"] == "terminate" {
+		t.Fatalf("backend_variant is monitor-only and Turn 4 had healthy thinking; must not terminate: %s", string(r4JSON))
+	}
+	if !strings.Contains(string(r4JSON), "chat-gemini-3.1-pro-low") {
+		t.Fatalf("Turn 4 expected backend_variant warning for chat-gemini-3.1-pro-low, got: %s", string(r4JSON))
+	}
+
+	// Step 3: Spawn real MCP server subprocess and inspect app_get_dashboard snapshot end-to-end
+	dashRaw := callMCPSubprocess(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"app_get_dashboard","arguments":{"forceRefresh":true,"hostLocale":"zh-CN"}}}`)
+	var rpcEnv struct {
+		Result struct {
+			StructuredContent DashboardSnapshot `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(dashRaw), &rpcEnv); err != nil {
+		t.Fatalf("unmarshal MCP app_get_dashboard response: %v\n%s", err, dashRaw)
+	}
+	snap := rpcEnv.Result.StructuredContent
+	if len(snap.Cases) != 5 {
+		t.Fatalf("expected fixed 5 cases in MCP dashboard snapshot, got %d", len(snap.Cases))
+	}
+	if snap.KPI7d.ShallowLoopHits != 1 || snap.KPI7d.ShallowLoopSessions != 1 {
+		t.Fatalf("expected MCP dashboard KPI7d to report 1 shallow-loop hit/session, got %+v", snap.KPI7d)
+	}
+	if snap.KPI7d.VariantMismatchCount != 1 {
+		t.Fatalf("expected MCP dashboard KPI7d to report 1 variant mismatch, got %+v", snap.KPI7d)
+	}
+	if !snap.Probe.ParallelProbeKnown || !snap.Probe.SerialToolsBug || snap.Probe.MaxParallelTools != 0 {
+		t.Fatalf("expected MCP dashboard probe to expose Desktop serialToolsBug=true, got %+v", snap.Probe)
+	}
+	if len(snap.Events) != 2 {
+		t.Fatalf("expected 2 persisted E2E events (shallow-loop auto-brake + chat-gemini-3.1-pro-low swap), got %d: %+v", len(snap.Events), snap.Events)
+	}
+}

@@ -18,14 +18,14 @@ var CaseProRouting = CaseDef{
 	AllowProtect: true,
 	MonitorDesc:  "发现子代理掉到轻量小模型时在对话内提醒，不改动原始请求。",
 	ProtectDesc:  "自动让子代理继承当前主对话的大模型，杜绝掉档（官方修复后自动停用）。",
-	StatusPill: func(probe ProbeCache, _ WatchdogConfig) *CaseStatusPill {
+	StatusPill: func(probe ProbeCache, cfg WatchdogConfig) *CaseStatusPill {
 		if !probe.ProbeKnown {
-			return &CaseStatusPill{Text: "待检测", Tone: "neutral"}
+			return &CaseStatusPill{Text: tr(cfg, "待检测", "Pending"), Tone: "neutral"}
 		}
 		if probe.BugActive {
-			return &CaseStatusPill{Text: "当前存在掉档风险", Tone: "warn"}
+			return &CaseStatusPill{Text: tr(cfg, "当前存在掉档风险", "Downgrade Risk"), Tone: "warn"}
 		}
-		return &CaseStatusPill{Text: "未发现掉档", Tone: "ok"}
+		return &CaseStatusPill{Text: tr(cfg, "未发现掉档", "Routing Healthy"), Tone: "ok"}
 	},
 	OnSessionStart: proRoutingOnSessionStart,
 	OnPreInvoke:    proRoutingOnPreInvoke,

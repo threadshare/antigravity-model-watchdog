@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var watchdogVersion = "1.3.2"
+var watchdogVersion = "1.4.0"
 
 const (
 	defaultProbeTTLSec    = int64(3600)      // L1: 1h tier-alias probe cache
@@ -398,10 +398,11 @@ type SessionHotState struct {
 	LastUncachedIn   int64   `json:"lastUncachedIn"`
 	LastCachedIn     int64   `json:"lastCachedIn"`
 	LastThinkRatio   float64 `json:"lastThinkRatio"`
-	LastModelLabel   string  `json:"lastModelLabel"`
-	LastModelStr     string  `json:"lastModelStr"`
-	LastActiveUnix   int64   `json:"lastActiveUnix"`
-	ColdGateBypassAt int64   `json:"coldGateBypassAt"`
+	LastModelLabel     string  `json:"lastModelLabel"`
+	LastModelStr       string  `json:"lastModelStr"`
+	LastActiveUnix     int64   `json:"lastActiveUnix"`
+	ColdGateBypassAt   int64   `json:"coldGateBypassAt"`
+	ShallowThinkStreak int     `json:"shallowThinkStreak,omitempty"`
 }
 
 func sanitizeIdentifier(id string) string {
@@ -506,16 +507,20 @@ func ClearCooldown(convID, key string) {
 // --- L1 Probe Cache (1-Hour Lazy Tier-Alias Probe, Strictly Bounded <=1.2s) ---
 
 type ProbeCache struct {
-	CheckedAt        int64             `json:"checkedAt"`
-	ProTarget        string            `json:"proTarget"`
-	FlashTarget      string            `json:"flashTarget,omitempty"`
-	FlashLiteTarget  string            `json:"flashLiteTarget,omitempty"`
-	BugActive        bool              `json:"bugActive"`
-	ProbeKnown       bool              `json:"probeKnown"`
-	SourceDB         string            `json:"sourceDb,omitempty"`
-	CleanSince       int64             `json:"cleanSince"`
-	RetireNotified   bool              `json:"retireNotified"`
-	DisplayByModelID map[string]string `json:"displayByModelId,omitempty"`
+	ProbeVersion       int               `json:"probeVersion,omitempty"`
+	CheckedAt          int64             `json:"checkedAt"`
+	ProTarget          string            `json:"proTarget"`
+	FlashTarget        string            `json:"flashTarget,omitempty"`
+	FlashLiteTarget    string            `json:"flashLiteTarget,omitempty"`
+	BugActive          bool              `json:"bugActive"`
+	ProbeKnown         bool              `json:"probeKnown"`
+	MaxParallelTools   int64             `json:"maxParallelTools"`
+	ParallelProbeKnown bool              `json:"parallelProbeKnown"`
+	SerialToolsBug     bool              `json:"serialToolsBug"`
+	SourceDB           string            `json:"sourceDb,omitempty"`
+	CleanSince         int64             `json:"cleanSince"`
+	RetireNotified     bool              `json:"retireNotified"`
+	DisplayByModelID   map[string]string `json:"displayByModelId,omitempty"`
 }
 
 func envInt64(key string, fallback int64) int64 {
@@ -587,6 +592,14 @@ func discoverConversationDirs(transcriptPath string) []string {
 	if convDir := deriveConversationsDirFromTranscript(transcriptPath); convDir != "" {
 		addDir(convDir)
 	}
+	// Prioritize the active host's own conversations dir (e.g. Desktop ~/.gemini/antigravity/conversations
+	// vs CLI ~/.gemini/antigravity-cli/conversations) derived from PLUGIN_DATA / pluginStateDir().
+	if stateDir := pluginStateDir(); stateDir != "" {
+		hostRoot := filepath.Dir(filepath.Dir(filepath.Clean(stateDir)))
+		if strings.EqualFold(filepath.Base(filepath.Dir(filepath.Clean(stateDir))), "plugin_data") {
+			addDir(filepath.Join(hostRoot, "conversations"))
+		}
+	}
 	if home, err := os.UserHomeDir(); err == nil {
 		for _, sub := range []string{"antigravity", "antigravity-cli", "antigravity-ide"} {
 			addDir(filepath.Join(home, ".gemini", sub, "conversations"))
@@ -620,17 +633,31 @@ func effectiveDBSignature(dbPath string, info os.FileInfo) (mtimeNano int64, tot
 	return mtimeNano, totalSize
 }
 
-func probeMappingsFromDB(dbPath string) (map[string]string, error) {
+func probeExecutorFromDB(dbPath string) (map[string]string, int64, bool, error) {
 	blobs, err := QueryLatestExecutorMetadata(dbPath, 2, 220*time.Millisecond)
 	if err != nil || len(blobs) == 0 {
-		return nil, err
+		return nil, 0, false, err
 	}
+	var mappings map[string]string
+	var maxParallel int64
+	var parallelKnown bool
 	for _, blob := range blobs {
-		if m := extractModelMappings(blob); len(m) > 0 {
-			return m, nil
+		if len(mappings) == 0 {
+			if m := extractModelMappings(blob); len(m) > 0 {
+				mappings = m
+			}
+		}
+		if !parallelKnown {
+			if lim, ok := extractMaxParallelTools(blob); ok {
+				maxParallel = lim
+				parallelKnown = true
+			}
+		}
+		if len(mappings) > 0 && parallelKnown {
+			break
 		}
 	}
-	return nil, nil
+	return mappings, maxParallel, parallelKnown, nil
 }
 
 func getProbeState(transcriptPath, convID string, force bool, nowUnix int64) ProbeCache {
@@ -639,7 +666,9 @@ func getProbeState(transcriptPath, convID string, force bool, nowUnix int64) Pro
 	}
 	ttl := envInt64("WATCHDOG_PROBE_TTL_SEC", defaultProbeTTLSec)
 	prev, hasPrev := loadProbeCache()
-	if !force && hasPrev {
+	// Refresh once immediately when upgrading a real v1.3.x disk cache (SourceDB != "" && ProbeVersion < 2).
+	needsUpgradeProbe := hasPrev && prev.SourceDB != "" && prev.ProbeVersion < 2
+	if !force && hasPrev && !needsUpgradeProbe {
 		effTTL := ttl
 		if !prev.ProbeKnown && effTTL > retryOnUnknownTTLSec {
 			effTTL = retryOnUnknownTTLSec
@@ -651,19 +680,25 @@ func getProbeState(transcriptPath, convID string, force bool, nowUnix int64) Pro
 
 	type cand struct {
 		path  string
+		tier  int // 2 = active conversation DB, 1 = active host conversations dir, 0 = fallback sibling dirs
 		mtime int64
 	}
 	var cands []cand
 	if direct := findConversationDBPath(transcriptPath, convID); direct != "" {
 		if st, err := os.Stat(direct); err == nil {
 			mt, _ := effectiveDBSignature(direct, st)
-			cands = append(cands, cand{path: direct, mtime: mt + (1 << 40)})
+			cands = append(cands, cand{path: direct, tier: 2, mtime: mt})
 		}
 	}
-	for _, dir := range discoverConversationDirs(transcriptPath) {
+	dirs := discoverConversationDirs(transcriptPath)
+	for dirIdx, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
+		}
+		tier := 0
+		if dirIdx == 0 && len(dirs) > 1 {
+			tier = 1
 		}
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
@@ -672,13 +707,20 @@ func getProbeState(transcriptPath, convID string, force bool, nowUnix int64) Pro
 			full := filepath.Join(dir, e.Name())
 			if info, err := e.Info(); err == nil && info.Size() > 0 {
 				mt, _ := effectiveDBSignature(full, info)
-				cands = append(cands, cand{path: full, mtime: mt})
+				cands = append(cands, cand{path: full, tier: tier, mtime: mt})
 			}
 		}
 	}
-	sort.Slice(cands, func(i, j int) bool { return cands[i].mtime > cands[j].mtime })
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].tier != cands[j].tier {
+			return cands[i].tier > cands[j].tier
+		}
+		return cands[i].mtime > cands[j].mtime
+	})
 
 	var mappings map[string]string
+	var maxParallel int64
+	var parallelKnown bool
 	var sourceDB string
 	seen := make(map[string]bool)
 	checked := 0
@@ -692,22 +734,44 @@ func getProbeState(transcriptPath, convID string, force bool, nowUnix int64) Pro
 		if checked > 16 || time.Now().After(deadline) {
 			break
 		}
-		if m, err := probeMappingsFromDB(c.path); err == nil && m != nil && m["pro"] != "" {
+		m, pLim, pOK, err := probeExecutorFromDB(c.path)
+		if err != nil {
+			continue
+		}
+		if !parallelKnown && pOK {
+			maxParallel = pLim
+			parallelKnown = true
+		}
+		if m != nil && m["pro"] != "" {
 			mappings = m
+			if pOK {
+				maxParallel = pLim
+				parallelKnown = true
+			}
 			sourceDB = filepath.Base(c.path)
 			break
 		}
 	}
 
 	next := ProbeCache{
-		CheckedAt:      nowUnix,
-		CleanSince:     prev.CleanSince,
-		RetireNotified: prev.RetireNotified,
+		ProbeVersion:       2,
+		CheckedAt:          nowUnix,
+		CleanSince:         prev.CleanSince,
+		RetireNotified:     prev.RetireNotified,
+		MaxParallelTools:   maxParallel,
+		ParallelProbeKnown: parallelKnown,
+		SerialToolsBug:     parallelKnown && maxParallel <= 1,
 	}
 	if mappings == nil || mappings["pro"] == "" {
 		if hasPrev && prev.ProbeKnown {
 			next = prev
+			next.ProbeVersion = 2
 			next.CheckedAt = nowUnix
+			if parallelKnown {
+				next.MaxParallelTools = maxParallel
+				next.ParallelProbeKnown = true
+				next.SerialToolsBug = maxParallel <= 1
+			}
 		} else {
 			next.BugActive = false
 			next.ProbeKnown = false

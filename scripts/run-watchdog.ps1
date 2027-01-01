@@ -4,7 +4,7 @@ $Repo = "threadshare/antigravity-model-watchdog"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $ScriptDir }
-$Version = "1.3.2"
+$Version = "1.4.0"
 $PluginJsonPath = Join-Path $RootDir "plugin.json"
 if (Test-Path $PluginJsonPath) {
   try {

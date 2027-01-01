@@ -127,6 +127,9 @@ interface DashboardSnapshot {
     flashLiteTarget: string;
     bugActive: boolean;
     probeKnown: boolean;
+    maxParallelTools: number;
+    parallelProbeKnown: boolean;
+    serialToolsBug: boolean;
     checkedAt: number;
   };
   kpi7d: {
@@ -135,6 +138,8 @@ interface DashboardSnapshot {
     baselineThinkRatioPct: number;
     strictZeroSessions: number;
     strictZeroTurns: number;
+    shallowLoopSessions: number;
+    shallowLoopHits: number;
     adaptiveZeroSessions: number;
     adaptiveZeroTurns: number;
     coldLargeCount: number;
@@ -241,18 +246,18 @@ const CASE_COPY: Record<
   },
   zero_thinking: {
     zh: {
-      title: '跳过思考直接改代码',
-      sub: '高阶推理模型偶尔会偷懒卡壳，完全不经内部思考就直接甩出代码或连环调工具——表面不报错，实则漏洞百出。',
-      mon: '主力模型出现“零思考回复”时立刻在对话内提示（自动排除简单任务与只读搜索助手）。',
-      prot: '连续自动改代码过程中一旦发现某一步“完全没思考”，立刻暂停连环操作，防止越改越乱。',
-      tech: () => `解码本地 SQLite gen_metadata Protobuf，捕获 High / XHigh 档位 think_tok == 0（自动豁免 Medium 与只读 research 子代理）`,
+      title: '跳过思考或连续浅思考敷衍',
+      sub: '高阶推理模型偶发零思考卡壳，或在连续调工具改码时思考量塌缩（如 XHigh thinkingLevel:100 退化队列），表面不报错实则敷衍乱改。',
+      mon: '主力模型出现“零思考”或连续多步“浅思考塌缩”时立即提示（自动排除简单任务与只读搜索助手）。',
+      prot: '连续自动改代码过程中一旦发现“零思考”或“连续浅思考敷衍”，立刻暂停连环操作防止改坏项目。',
+      tech: () => `解码 gen_metadata Protobuf，捕获 High / XHigh 档位 think_tok == 0 及连续实质步骤浅思考塌缩（<75 tok 且 <12%）`,
     },
     en: {
-      title: 'Editing Code Without Thinking',
-      sub: 'Reasoning models occasionally stall and skip internal thinking completely, dumping code or chaining edits blindly.',
-      mon: 'Warns in chat whenever your main reasoning model emits a zero-thinking reply.',
-      prot: 'Automatically pauses consecutive multi-step edits when a zero-thinking turn occurs so files are not wrecked.',
-      tech: () => `Decodes SQLite gen_metadata protobufs for think_tok == 0 on High / XHigh tiers (exempting Medium & read-only research subagents)`,
+      title: 'Zero or Collapsed Shallow-Loop Thinking',
+      sub: 'Reasoning models can stall with 0 thinking or collapse into <75-token shallow tool loops (e.g. XHigh thinkingLevel:100 regression), chaining careless edits.',
+      mon: 'Warns in chat on 0-thinking turns or consecutive shallow-thinking coding loops.',
+      prot: 'Pauses consecutive multi-step edits on 0-thinking or sustained shallow-thinking collapse to protect your code.',
+      tech: () => `Decodes SQLite gen_metadata protobufs for think_tok == 0 and consecutive shallow tool-loop streaks (<75 tok & <12%) on High / XHigh tiers`,
     },
   },
   blind_edit: {
@@ -273,16 +278,16 @@ const CASE_COPY: Record<
   },
   backend_variant: {
     zh: {
-      title: '后台偷偷换成缩水版模型',
-      sub: '你在界面上选的是满血高阶模型，但高峰期后台实际接单的可能切成了带缩水后缀的减配版，体感智商突然跳水。',
-      mon: '实时核对“界面选的模型”与“后台实际跑的模型”，一旦货不对板立即在聊天框和验真表中标黄。',
-      tech: () => `比对 UI modelLabel 与本地 SQLite gen_metadata.model_str，识别跨家族偏移及 -s / -lite 等未公告后缀`,
+      title: '后台偷偷换成缩水版或低档模型',
+      sub: '你在界面上选的是满血高阶模型，但服务端可能切到带 -s / -lite / -low 后缀的减配版或低档模型接单，体感智商跳水。',
+      mon: '实时核对“界面选的模型”与“后台实际跑的模型”，一旦货不对板或暗降档位立即在聊天框和验真表中标黄。',
+      tech: () => `比对 UI modelLabel 与 SQLite gen_metadata.model_str，识别跨家族偏移、同系 -low 暗降档及 -s / -lite 减配后缀`,
     },
     en: {
-      title: 'Silent Swap to Downsized Model',
-      sub: 'You picked a full flagship model in the UI, but the backend may route requests to a smaller variant during peak load.',
-      mon: 'Checks your selected UI model against the actual backend model on every turn, flagging mismatches immediately.',
-      tech: () => `Compares UI modelLabel against SQLite gen_metadata.model_str to expose cross-family shifts and unannounced -s / -lite variants`,
+      title: 'Silent Swap to Downsized or Low-Tier Model',
+      sub: 'You picked a full flagship model in the UI, but the backend may route requests to a smaller -s / -lite or downgraded -low variant.',
+      mon: 'Checks your selected UI model against the actual backend model on every turn, flagging cross-family and -low downgrades.',
+      tech: () => `Compares UI modelLabel against SQLite gen_metadata.model_str to expose cross-family shifts, -low tier downgrades, and -s / -lite variants`,
     },
   },
 };
@@ -291,7 +296,7 @@ const MODULE_LABEL: Record<string, { zh: string; en: string }> = {
   pro_routing: { zh: '分身助手掉档', en: 'Helper Downgrade' },
   cold_compact: { zh: '老对话过载', en: 'Long-Chat Fatigue' },
   compact_advisor: { zh: '老对话过载', en: 'Long-Chat Fatigue' },
-  zero_thinking: { zh: '跳过思考', en: 'Skipped Thinking' },
+  zero_thinking: { zh: '零思考/浅思考', en: '0 / Shallow Think' },
   blind_edit: { zh: '没看就改', en: 'Unread File Edit' },
   backend_variant: { zh: '偷换模型', en: 'Model Swap' },
   custom_rule: { zh: '自定义规则', en: 'Custom Rule' },
@@ -360,7 +365,7 @@ function applyLang(nextLang: Lang) {
   }
 }
 
-const app = new App({ name: 'Model Watchdog', version: '1.3.2' }, {});
+const app = new App({ name: 'Model Watchdog', version: '1.4.0' }, {});
 
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 
@@ -479,11 +484,14 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
   const blindHits = (s.cases || []).find((c) => c.id === 'blind_edit')?.hits7d || 0;
   const helperRisk = s.probe.bugActive && modes['pro_routing'] !== 'protect';
   const zeroFaults = s.kpi7d.strictZeroTurns;
+  const shallowFaults = s.kpi7d.shallowLoopHits || 0;
+  const customHits7d = (s.events || []).filter((e) => e.module === 'custom_rule' && e.unixTs >= s.generatedAt - 7 * 86400).length;
+  const thinkFaults = zeroFaults + shallowFaults;
   const swapFaults = s.kpi7d.variantMismatchCount;
   const blindRisk = blindHits > 0 && modes['blind_edit'] !== 'protect';
   const smartArmed = isSmartGuardFullyArmed(s);
 
-  // 5 Radar Blip Signals (positioned around the 286x266 scope, popping sequentially "哒哒哒哒哒")
+  // Fixed 5-Dimension Pentagon Health Model (NEVER scales 1:1 with rule count — new rules/custom rules roll into these 5 pillars)
   const blips: Array<{
     id: string;
     label: string;
@@ -496,8 +504,15 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
   }> = [
     {
       id: 'zero_thinking',
-      label: zeroFaults > 0 ? t(`跳过思考 (${zeroFaults})`, `0-Think (${zeroFaults})`) : t('思考充足', 'Thinking OK'),
-      tone: zeroFaults > 0 ? 'crit' : 'ok',
+      label:
+        zeroFaults > 0
+          ? t(`跳过思考 (${zeroFaults})`, `0-Think (${zeroFaults})`)
+          : shallowFaults > 0
+          ? t(`浅思考 (${shallowFaults})`, `Shallow (${shallowFaults})`)
+          : customHits7d > 0
+          ? t(`自建命中 (${customHits7d})`, `Custom (${customHits7d})`)
+          : t('思考充足', 'Thinking OK'),
+      tone: zeroFaults > 0 ? 'crit' : shallowFaults > 0 || customHits7d > 0 ? 'warn' : 'ok',
       xPct: 50,
       yPct: 11,
       delayMs: 120,
@@ -563,6 +578,15 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
       targetTab: 'advanced',
       caseId: 'zero_thinking',
     });
+  } else if (shallowFaults > 0) {
+    findings.push({
+      tone: 'warn',
+      title: t(`抓到 ${shallowFaults} 次「连续多步浅思考敷衍」`, `${shallowFaults} shallow-thinking tool loops detected`),
+      why: t('连续调工具时思考塌缩', 'Collapsed reasoning during coding loops'),
+      actionHint: t('查看细项 →', 'Details →'),
+      targetTab: 'advanced',
+      caseId: 'zero_thinking',
+    });
   }
   if (swapFaults > 0) {
     findings.push({
@@ -612,7 +636,7 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
       actionHint: t('查看趋势 →', 'Trends →'),
       targetTab: 'trends',
     });
-  } else if (findings.length === 1 && zeroFaults === 0 && swapFaults === 0) {
+  } else if (findings.length === 1 && thinkFaults === 0 && swapFaults === 0) {
     findings.push({
       tone: 'ok',
       title: t('主力模型日常思考充分，未发现后台偷换缩水模型', 'Main model thinking is healthy with no silent backend swaps'),
@@ -625,7 +649,7 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
   const verdictTitle =
     issueCount === 0
       ? t('当前 AI 状态满血，未发现降智隐患', 'AI is at Full Intelligence — No Risks Found')
-      : smartArmed && zeroFaults === 0 && swapFaults === 0 && compactCount > 0
+      : smartArmed && thinkFaults === 0 && swapFaults === 0 && compactCount > 0
       ? t(`防降智守护已开启 · 剩 ${compactCount} 个老对话建议瘦身`, `Smart Guard Active · ${compactCount} Old Chats Need Cleanup`)
       : t(`雷达扫出 ${issueCount} 处让 AI「变笨 / 变水」的隐患`, `Radar Found ${issueCount} Issues Lowering AI Quality`);
 
@@ -812,6 +836,10 @@ function renderCaseCard(c: CaseCardView, s: DashboardSnapshot): string {
                   ? t('对话长度超过', 'Chat length >')
                   : o.paramKey === 'cold_compact.idle_minutes'
                   ? t('搁置超过', 'Idle >')
+                  : o.paramKey === 'zero_thinking.shallow_tokens'
+                  ? t('浅思考判定', 'Shallow <')
+                  : o.paramKey === 'zero_thinking.shallow_streak'
+                  ? t('连续步数', 'Streak ≥')
                   : o.label;
               return `
               <label class="opt-field">
@@ -821,7 +849,12 @@ function renderCaseCard(c: CaseCardView, s: DashboardSnapshot): string {
                     .map((ch) => {
                       let chLabel = ch.label.replace(/^闲置\s*≥\s*/, '').replace(/\s*Tokens$/i, '');
                       if (lang === 'en') {
-                        chLabel = chLabel.replace('分钟', 'min');
+                        chLabel = chLabel
+                          .replace('分钟', 'min')
+                          .replace(/^连续\s*(\d+)\s*步$/, '$1 steps')
+                          .replace('仅测 0 思考', '0-think only');
+                      } else {
+                        chLabel = chLabel.replace(/^连续\s*(\d+)\s*步$/, '$1 步');
                       }
                       return `<option value="${ch.value}" ${o.value === ch.value ? 'selected' : ''}>${esc(chLabel)}</option>`;
                     })
@@ -867,8 +900,22 @@ function renderCaseCard(c: CaseCardView, s: DashboardSnapshot): string {
           <div>
             <div class="rule-title-row">
               <span class="rule-title">${esc(title)}</span>
+              ${
+                c.statusPill && c.mode !== 'off'
+                  ? `<span class="badge ${
+                      c.statusPill.tone === 'ok'
+                        ? 'badge-ok'
+                        : c.statusPill.tone === 'warn'
+                        ? 'badge-warn'
+                        : c.statusPill.tone === 'crit'
+                        ? 'badge-crit'
+                        : ''
+                    }"><span class="status-dot ${c.statusPill.tone === 'neutral' ? '' : c.statusPill.tone}"></span>${esc(c.statusPill.text)}</span>`
+                  : ''
+              }
               ${(() => {
-                const hitCount = c.id === 'zero_thinking' ? s.kpi7d.strictZeroTurns : c.hits7d;
+                const hitCount =
+                  c.id === 'zero_thinking' ? s.kpi7d.strictZeroTurns + (s.kpi7d.shallowLoopHits || 0) : c.hits7d;
                 return hitCount > 0
                   ? `<span class="badge">${t(`近7日遇到 ${hitCount} 次`, `Seen ${hitCount}× (7d)`)}</span>`
                   : '';
@@ -1078,6 +1125,12 @@ function renderCustomWorkshop(s: DashboardSnapshot): string {
 }
 
 function renderAdvancedTab(s: DashboardSnapshot): string {
+  const parallelDiag = s.probe.parallelProbeKnown
+    ? s.probe.serialToolsBug
+      ? t('宿主工具并发: 1× 串行退化 (Desktop v2.43.1 max-parallel-tools=-1 Bug)', 'Host tool dispatch: 1× serial fallback (Desktop v2.43.1 bug)')
+      : t(`宿主工具并发: ${s.probe.maxParallelTools}× 并行正常`, `Host tool dispatch: ${s.probe.maxParallelTools}× parallel`)
+    : '';
+
   return `
     <div class="section-bar">
       <div class="section-bar-left">
@@ -1090,6 +1143,14 @@ function renderAdvancedTab(s: DashboardSnapshot): string {
       </button>
     </div>
 
+    ${
+      showTechDetails && parallelDiag
+        ? `<div class="tech-strip"><span class="tech-label">${t('宿主执行器探测 (1h 缓存)：', 'Host Executor Probe (1h cache):')}</span><span>pro → ${esc(
+            s.probe.proTarget || '—'
+          )} · ${esc(parallelDiag)}</span></div>`
+        : ''
+    }
+
     <div class="rule-list">
       ${(s.cases || []).map((c) => renderCaseCard(c, s)).join('')}
     </div>
@@ -1100,8 +1161,13 @@ function renderAdvancedTab(s: DashboardSnapshot): string {
 
 function renderSessionStatusBadge(sess: SessionSummary): string {
   if (sess.statusTag === 'anomaly') {
-    return `<span class="badge badge-crit"><span class="status-dot crit"></span>${esc(
-      t(`跳过思考 · ${sess.zeroThinkTurns} 次`, `Skipped Thinking · ${sess.zeroThinkTurns}×`)
+    if (sess.zeroThinkTurns > 0) {
+      return `<span class="badge badge-crit"><span class="status-dot crit"></span>${esc(
+        t(`跳过思考 · ${sess.zeroThinkTurns} 次`, `Skipped Thinking · ${sess.zeroThinkTurns}×`)
+      )}</span>`;
+    }
+    return `<span class="badge badge-warn"><span class="status-dot warn"></span>${esc(
+      sess.statusText || t('连续浅思考', 'Shallow Loop')
     )}</span>`;
   }
   if (sess.needsCompact) {
@@ -1447,7 +1513,7 @@ function render() {
   const blindRisk = blindHits > 0 && s.config.modes['blind_edit'] !== 'protect';
 
   const riskCount =
-    (s.kpi7d.strictZeroTurns > 0 ? 1 : 0) +
+    (s.kpi7d.strictZeroTurns + (s.kpi7d.shallowLoopHits || 0) > 0 ? 1 : 0) +
     (s.kpi7d.variantMismatchCount > 0 ? 1 : 0) +
     (helperRisk ? 1 : 0) +
     (blindRisk ? 1 : 0) +

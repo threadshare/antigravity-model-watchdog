@@ -75,12 +75,15 @@ type RoutePairStat struct {
 }
 
 type ProbeSummary struct {
-	ProTarget       string `json:"proTarget"`
-	FlashTarget     string `json:"flashTarget"`
-	FlashLiteTarget string `json:"flashLiteTarget"`
-	BugActive       bool   `json:"bugActive"`
-	ProbeKnown      bool   `json:"probeKnown"`
-	CheckedAt       int64  `json:"checkedAt"`
+	ProTarget          string `json:"proTarget"`
+	FlashTarget        string `json:"flashTarget"`
+	FlashLiteTarget    string `json:"flashLiteTarget"`
+	BugActive          bool   `json:"bugActive"`
+	ProbeKnown         bool   `json:"probeKnown"`
+	MaxParallelTools   int64  `json:"maxParallelTools"`
+	ParallelProbeKnown bool   `json:"parallelProbeKnown"`
+	SerialToolsBug     bool   `json:"serialToolsBug"`
+	CheckedAt          int64  `json:"checkedAt"`
 }
 
 type KPI7Day struct {
@@ -89,6 +92,8 @@ type KPI7Day struct {
 	BaselineThinkRatioPct float64 `json:"baselineThinkRatioPct"`
 	StrictZeroSessions    int     `json:"strictZeroSessions"`
 	StrictZeroTurns       int     `json:"strictZeroTurns"`
+	ShallowLoopSessions   int     `json:"shallowLoopSessions"`
+	ShallowLoopHits       int     `json:"shallowLoopHits"`
 	AdaptiveZeroSessions  int     `json:"adaptiveZeroSessions"`
 	AdaptiveZeroTurns     int     `json:"adaptiveZeroTurns"`
 	ColdLargeCount        int     `json:"coldLargeCount"`
@@ -192,6 +197,8 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 
 	coldThresh := cfg.ParamInt("cold_compact.threshold_tokens", 64000)
 	coldIdleMin := cfg.ParamInt("cold_compact.idle_minutes", 30)
+	shallowTok := cfg.ParamInt("zero_thinking.shallow_tokens", 75)
+	shallowStreak := cfg.ParamInt("zero_thinking.shallow_streak", 4)
 
 	cutoff7d := now - 7*86400
 	cutoff14d := now - 14*86400
@@ -298,13 +305,15 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		})
 	}
 
-	// Recent Sessions (top 16 by last activity)
+	// Recent Sessions (top 16 by last activity) + 7d shallow-loop rollup
 	byConv := make(map[string][]GenTurnMetric)
 	for _, t := range turns {
 		if t.ConversationID != "" {
 			byConv[t.ConversationID] = append(byConv[t.ConversationID], t)
 		}
 	}
+	shallowLoopHits7d := 0
+	shallowLoopSess7d := 0
 	sessions := make([]SessionSummary, 0)
 	for cid, grp := range byConv {
 		if len(grp) == 0 {
@@ -317,6 +326,7 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		isSub := false
 		subType := ""
 		var recentRatios []float64
+		var grp7d []GenTurnMetric
 		startSpark := max(0, len(grp)-12)
 		for i, x := range grp {
 			totOut += x.OutTok
@@ -326,6 +336,9 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 			}
 			if x.SubagentType != "" {
 				subType = x.SubagentType
+			}
+			if x.TimestampUnix >= cutoff7d {
+				grp7d = append(grp7d, x)
 			}
 			if x.OutTok >= 32 && x.ThinkTok == 0 {
 				switch ClassifyThinkingExpectation(x, baselines) {
@@ -339,6 +352,14 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 				recentRatios = append(recentRatios, x.ThinkRatio*100.0)
 			}
 		}
+		if len(grp7d) > 0 {
+			if sh7 := CountShallowStreakHits(grp7d, baselines, shallowTok, shallowStreak); sh7 > 0 {
+				shallowLoopHits7d += sh7
+				shallowLoopSess7d++
+			}
+		}
+		sessShallowHits := CountShallowStreakHits(grp, baselines, shallowTok, shallowStreak)
+
 		avgRatio := 0.0
 		if totOut > 0 {
 			avgRatio = float64(totThink) / float64(totOut) * 100.0
@@ -351,6 +372,10 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		if strictZ > 0 {
 			statusTag = "anomaly"
 			statusText = tr(cfg, fmt.Sprintf("跳过思考 · %d 次", strictZ), fmt.Sprintf("Skipped Thinking · %dx", strictZ))
+			needsCompact = true
+		} else if sessShallowHits > 0 {
+			statusTag = "anomaly"
+			statusText = tr(cfg, fmt.Sprintf("连续浅思考 · %d 次", sessShallowHits), fmt.Sprintf("Shallow Loop · %dx", sessShallowHits))
 			needsCompact = true
 		} else if adaptiveZ >= 3 && totThink == 0 {
 			statusTag = "cold_risk"
@@ -486,6 +511,16 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 			"建议点击「一键开启防降智守护」，并对过载老对话执行 /compact 瘦身。",
 			"Click '1-Click Enable Smart Guard' and run /compact on bloated old chats.",
 		)
+	} else if shallowLoopSess7d > 0 {
+		overall = "warning"
+		headline = tr(cfg,
+			fmt.Sprintf("雷达发现 %d 个对话出现连续多步「浅思考敷衍」（共 %d 次）", shallowLoopSess7d, shallowLoopHits7d),
+			fmt.Sprintf("Shallow-thinking tool loops detected in %d chats (%d×)", shallowLoopSess7d, shallowLoopHits7d),
+		)
+		subheadline = tr(cfg,
+			"建议开启防降智守护并对长对话执行 /compact（若使用 XHigh 档位可临时切回 High）。",
+			"Enable Smart Guard and run /compact (or switch XHigh to High if hitting a degraded cohort).",
+		)
 	} else if probe.BugActive && cfg.ModeOf("pro_routing") != ModeProtect {
 		overall = "warning"
 		headline = tr(cfg,
@@ -510,12 +545,15 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		StandaloneGuardInstalled: isStandaloneGuardInstalled(),
 		SchemaHealthy:            baselines.SchemaHealthy,
 		Probe: ProbeSummary{
-			ProTarget:       probe.ProTarget,
-			FlashTarget:     probe.FlashTarget,
-			FlashLiteTarget: probe.FlashLiteTarget,
-			BugActive:       probe.BugActive,
-			ProbeKnown:      probe.ProbeKnown,
-			CheckedAt:       probe.CheckedAt,
+			ProTarget:          probe.ProTarget,
+			FlashTarget:        probe.FlashTarget,
+			FlashLiteTarget:    probe.FlashLiteTarget,
+			BugActive:          probe.BugActive,
+			ProbeKnown:         probe.ProbeKnown,
+			MaxParallelTools:   probe.MaxParallelTools,
+			ParallelProbeKnown: probe.ParallelProbeKnown,
+			SerialToolsBug:     probe.SerialToolsBug,
+			CheckedAt:          probe.CheckedAt,
 		},
 		KPI7d: KPI7Day{
 			Requests:              req7d,
@@ -523,6 +561,8 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 			BaselineThinkRatioPct: ratio14d,
 			StrictZeroSessions:    strictSessCnt,
 			StrictZeroTurns:       strictZeroTurns,
+			ShallowLoopSessions:   shallowLoopSess7d,
+			ShallowLoopHits:       shallowLoopHits7d,
 			AdaptiveZeroSessions:  adaptSessCnt,
 			AdaptiveZeroTurns:     adaptiveZeroTurns,
 			ColdLargeCount:        cold7d,

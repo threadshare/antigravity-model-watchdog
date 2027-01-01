@@ -106,7 +106,7 @@ install_from_source() {
   SEMVER="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SRC_DIR}/plugin.json" | head -n 1)"
   (
     cd "${SRC_DIR}"
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.watchdogVersion=${SEMVER:-1.3.2}" -o "${TMP_BIN}" ./cmd/watchdog
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.watchdogVersion=${SEMVER:-1.4.0}" -o "${TMP_BIN}" ./cmd/watchdog
   )
   chmod +x "${TMP_BIN}"
   mv -f "${TMP_BIN}" "${DEST_DIR}/bin/watchdog"

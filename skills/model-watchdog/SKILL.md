@@ -24,9 +24,9 @@ cmd/watchdog/
 ├── case_registry.go           # CaseDef contract + BuiltinCases slice + CustomRule backtester
 ├── case_pro_routing.go        # Case 1: "pro" alias -> Helium routing & subagent cascade
 ├── case_cold_compact.go       # Case 2: >64K cold KV-cache prefill & /compact soft circuit breaker
-├── case_zero_thinking.go      # Case 3: Tiered zero-thinking (High/XHigh strict vs Medium/research mild)
+├── case_zero_thinking.go      # Case 3: Tiered 0-thinking + consecutive shallow-thinking loop (High/XHigh)
 ├── case_blind_edit.go         # Case 4: Unread file blind edit_file tracking & ask-guard
-└── case_backend_variant.go    # Case 5: Silent backend model_str shift (e.g. neon-s)
+└── case_backend_variant.go    # Case 5: Silent backend model_str shift (-s / -lite / -low tier downgrade)
 ```
 
 ## Two Ways to Add a New Case

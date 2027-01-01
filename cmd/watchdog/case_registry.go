@@ -324,15 +324,17 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 	}
 
 	now := time.Now().Unix()
-	var baselines BaselineStore
-	if !quiet {
-		// Fast O(1) disk cache read — NEVER runs multi-DB RefreshIncrementalRollup inside a hook!
-		baselines = LoadBaselinesFastForHook()
-	}
+	// Fast O(1) disk cache read (~0.1ms) — NEVER runs multi-DB RefreshIncrementalRollup inside a hook!
+	baselines := LoadBaselinesFastForHook()
 	ctx := &CaseContext{NowUnix: now, Config: cfg, Session: &st, Baselines: baselines}
 	var effects []*HookEffect
 
 	for i, r := range newRows {
+		// Never consume unseen gen_metadata rows inside quiet Stop hook: leave LastGenIdx untouched
+		// so the next PostInvocation evaluates every model turn reliably without losing streak counts.
+		if quiet {
+			return map[string]any{}
+		}
 		if r.Idx > st.LastGenIdx {
 			st.LastGenIdx = r.Idx
 		}
@@ -342,10 +344,12 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 		}
 		m.TimestampUnix = now
 
-		if st.LastTotalTokens > 64000 && m.TotalIn > 0 && m.TotalIn < st.LastTotalTokens/2 {
+		if st.LastTotalTokens > 16000 && m.TotalIn > 0 && m.TotalIn < st.LastTotalTokens/2 {
 			ClearCooldown(p.ConversationID, "cold_measured")
 			ClearCooldown(p.ConversationID, "zero_think")
+			ClearCooldown(p.ConversationID, "shallow_think")
 			ClearCooldown(p.ConversationID, "cold_preflight")
+			st.ShallowThinkStreak = 0
 		}
 		if m.TotalIn > 0 {
 			st.LastTotalTokens = m.TotalIn
@@ -362,9 +366,16 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 		st.LastActiveUnix = now
 
 		// When attaching to a pre-existing conversation for the first time (LastGenIdx == -1),
-		// fast-forward watermarks across historical rows 0..len-2 without replaying old anomalies!
+		// fast-forward watermarks across historical rows 0..len-2 (reconstructing ShallowThinkStreak
+		// without replaying old alerts or auto-brakes!).
 		isHistoricalCatchup := wasUninitialized && i < len(newRows)-1
-		if quiet || isHistoricalCatchup || m.OutTok <= 0 {
+		if isHistoricalCatchup {
+			if cfg.ModeOf("zero_thinking") != ModeOff {
+				_, _, _ = AdvanceShallowThinkingStreak(&st, cfg, baselines, m)
+			}
+			continue
+		}
+		if m.OutTok <= 0 {
 			continue
 		}
 
