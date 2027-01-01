@@ -61,6 +61,10 @@ func zeroThinkingOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, 
 
 	switch ClassifyThinkingExpectation(m, ctx.Baselines) {
 	case "strict":
+		dispModel := m.ModelLabel
+		if dispModel == "" {
+			dispModel = m.ModelStr
+		}
 		RecordEvent(WatchdogEvent{
 			Module:         "zero_thinking",
 			Mode:           string(mode),
@@ -69,8 +73,8 @@ func zeroThinkingOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, 
 			ConversationID: p.ConversationID,
 			ModelLabel:     m.ModelLabel,
 			ModelStr:       m.ModelStr,
-			Summary:        fmt.Sprintf("深度推理零思考：输出 %d Tokens 但 think_tok == 0（未缓存 %dK）", m.OutTok, m.UncachedIn/1000),
-			SummaryEn:      fmt.Sprintf("High-tier zero thinking: %d output tokens with think_tok == 0 (%dK uncached)", m.OutTok, m.UncachedIn/1000),
+			Summary:        fmt.Sprintf("主力模型跳过内部思考直接输出代码/操作（本步输出 %d 字量而思考为 0）", m.OutTok),
+			SummaryEn:      fmt.Sprintf("Main model skipped internal thinking completely (%d output tokens with 0 thinking)", m.OutTok),
 		})
 		if mode == ModeProtect {
 			return &HookEffect{
@@ -78,8 +82,8 @@ func zeroThinkingOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, 
 				AgentNote: "[model-watchdog] Execution paused because the previous model step emitted 0 thinking tokens on a High/XHigh tier. Wait for the user to run /compact or confirm how to proceed.",
 				UserMarkdown: tr(
 					ctx.Config,
-					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog 零思考保护：** 检测到 `%s` (`%s`) 本步输出 **%d Tokens** 但思考 Token 为 **0**（未缓存输入 %dK）。已暂停后续连续工具调用，建议执行 `/compact` 后继续。", m.ModelLabel, m.ModelStr, m.OutTok, m.UncachedIn/1000),
-					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog Zero-Thinking Guard:** `%s` (`%s`) emitted **%d output tokens** with **0 thinking tokens** (%dK uncached input). Multi-step tool execution was paused; run `/compact` before continuing.", m.ModelLabel, m.ModelStr, m.OutTok, m.UncachedIn/1000),
+					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog 防乱改保护：** 检测到 `%s` 本步**完全跳过了内部思考**就直接输出或调工具，已自动暂停后续连环修改，防止把代码越改越乱。你可以让 AI 重新认真思考这一步（若当前对话已经很长，建议先发送 `/compact` 瘦身）。", dispModel),
+					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog Smart Guard:** `%s` **skipped internal thinking completely** on this step. Consecutive tool edits were paused to protect your code. Ask AI to re-think this step (or run `/compact` first if this chat is already long).", dispModel),
 				),
 			}
 		}
@@ -88,8 +92,8 @@ func zeroThinkingOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, 
 			return &HookEffect{
 				UserMarkdown: tr(
 					ctx.Config,
-					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 检测到 `%s` 本步思考 Token 为 **0**（输出 %d Tokens，未缓存输入 %dK），建议执行 `/compact` 恢复推理状态。", m.ModelLabel, m.OutTok, m.UncachedIn/1000),
-					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** `%s` emitted **0 thinking tokens** on this turn (%d output tokens, %dK uncached input). Consider running `/compact` to restore reasoning.", m.ModelLabel, m.OutTok, m.UncachedIn/1000),
+					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 检测到 `%s` 本步**跳过了内部思考**直接输出，请留意检查本步修改是否准确（若当前对话较长，建议输入 `/compact` 瘦身恢复状态）。", dispModel),
+					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** `%s` **skipped internal thinking** on this reply. Double-check its edits (or run `/compact` if this chat has grown long).", dispModel),
 				),
 			}
 		}

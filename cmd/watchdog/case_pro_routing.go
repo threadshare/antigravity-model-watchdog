@@ -319,8 +319,8 @@ func proRoutingOnSessionStart(ctx *CaseContext, p HookPayload, mode ModuleMode) 
 			return &HookEffect{
 				UserMarkdown: tr(
 					ctx.Config,
-					fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 上游 `\"pro\"` 别名已连续 %d 天正常指向 **`%s`**，Pro 路由保护已自动转为零干预待机状态（本提示仅显示一次）。", max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400), probe.ProTarget),
-					fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** Upstream `\"pro\"` routing has resolved cleanly to **`%s`** for %d days. Pro Alias Routing protection has automatically entered zero-intervention standby (shown once).", probe.ProTarget, max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400)),
+					fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 官方已修复「分身助手掉小模型」问题（已连续 %d 天正常指向 **`%s`**），分身锁定保护已自动转入后台静默待机（本提示仅显示一次）。", max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400), probe.ProTarget),
+					fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** Subagent model routing has resolved cleanly to **`%s`** for %d days. Helper model locking has automatically entered standby (shown once).", probe.ProTarget, max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400)),
 				),
 			}
 		}
@@ -358,8 +358,8 @@ func proRoutingOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *Ho
 		Severity:       "warning",
 		ConversationID: p.ConversationID,
 		ModelStr:       tail.LastPlannerModel,
-		Summary:        fmt.Sprintf("会话意外运行在 Helium (%s)", tail.LastPlannerModel),
-		SummaryEn:      fmt.Sprintf("Session unexpectedly routed to Helium (%s)", tail.LastPlannerModel),
+		Summary:        fmt.Sprintf("上一轮对话意外掉到了轻量小模型 (%s)", tail.LastPlannerModel),
+		SummaryEn:      fmt.Sprintf("Previous turn unexpectedly dropped to smaller model (%s)", tail.LastPlannerModel),
 		Detail:         fmt.Sprintf("pro -> %s", proTarget),
 	})
 
@@ -371,17 +371,17 @@ func proRoutingOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *Ho
 		AgentNote: agentNote,
 		UserMarkdown: tr(
 			ctx.Config,
-			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 上一轮会话运行在 **`%s`**（当前服务端 `\"pro\"` 路由至 `%s`）。%s",
-				tail.LastPlannerModel, proTarget,
+			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 上一轮对话意外落到了轻量小模型 **`%s`**。%s",
+				tail.LastPlannerModel,
 				map[bool]string{
-					true:  "Pro 路由保护已启用，将自动阻止向子代理传播；请在模型选择器切回目标主力模型。",
-					false: "如需自动修正子代理路由，可在 Model Watchdog 面板启用「Pro 别名路由保护」。",
+					true:  "防降智守护已开启，将自动防止分身助手继续掉档；建议在模型选择器切回你的主力大模型。",
+					false: "如需自动锁定分身助手使用主力大模型，可在 Model Watchdog 面板点击「一键开启防降智守护」（或在「高级细项」中开启「分身助手被换成小模型」保护）。",
 				}[mode == ModeProtect]),
-			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** Previous turn ran on **`%s`** (server `\"pro\"` currently routes to `%s`). %s",
-				tail.LastPlannerModel, proTarget,
+			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** Previous turn unexpectedly ran on smaller model **`%s`**. %s",
+				tail.LastPlannerModel,
 				map[bool]string{
-					true:  "Pro Alias Routing protection is active and preventing subagent cascade; switch your UI model picker back to your target model.",
-					false: "Enable 'Pro Alias Routing' protection in the Model Watchdog panel to prevent subagent downgrades automatically.",
+					true:  "Smart Guard is active and preventing helper downgrades; switch your UI model picker back to your flagship model.",
+					false: "Click '1-Click Enable Smart Guard' in Model Watchdog (or enable 'Helper Agents Swapped to Smaller Model' under Advanced) to lock helpers automatically.",
 				}[mode == ModeProtect]),
 		),
 	}
@@ -415,7 +415,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
 				ConversationID: p.ConversationID, ModelStr: proTarget,
-				Summary: "监控到 CreateConversation 传入 model='pro'（仅监控未拦截）",
+				Summary:   "发现新建子会话有掉到轻量小模型的风险（仅提醒未拦截）",
+				SummaryEn: "Detected new sub-conversation risking downgrade to smaller model (alert only)",
 			})
 			return nil
 		}
@@ -427,7 +428,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 		RecordEvent(WatchdogEvent{
 			Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 			ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-			Summary: "已拦截 CreateConversation(model='pro') 防降级至 Helium",
+			Summary:   "已自动拦截新建子会话掉到轻量小模型",
+			SummaryEn: "Prevented new sub-conversation from dropping to smaller model",
 		})
 		return &ToolEffect{
 			Decision: "deny",
@@ -461,7 +463,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
 				ConversationID: p.ConversationID, ModelStr: proTarget,
-				Summary: "监控到 run_workflow 脚本使用 model='pro'（仅监控未拦截）",
+				Summary:   "发现自动化工作流里的分身助手有掉到小模型的风险（仅提醒）",
+				SummaryEn: "Detected workflow helper risking downgrade to smaller model (alert only)",
 			})
 			return nil
 		}
@@ -473,7 +476,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 		RecordEvent(WatchdogEvent{
 			Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 			ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-			Summary: "已拦截 run_workflow(model='pro') 防降级至 Helium",
+			Summary:   "已拦截自动化工作流分身助手掉到小模型",
+			SummaryEn: "Prevented workflow helper from dropping to smaller model",
 		})
 		return &ToolEffect{
 			Decision: "deny",
@@ -502,7 +506,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 				RecordEvent(WatchdogEvent{
 					Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
 					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-					Summary: fmt.Sprintf("监控到子代理潜在 Helium 降级（Model=%q, 父会话=%s，仅监控未改写）", rawModel, tail.LastPlannerModel),
+					Summary:   "发现派出的分身助手被换成轻量小模型（仅提醒未改写）",
+					SummaryEn: "Helper subagent dropped to smaller lightweight model (alert only)",
 				})
 			}
 			return nil
@@ -513,7 +518,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 				RecordEvent(WatchdogEvent{
 					Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-					Summary: "已阻止 Helium 父会话上的 invoke_subagent(Model='pro')",
+					Summary:   "已阻止已掉档的主对话继续派出小模型分身助手",
+					SummaryEn: "Blocked downgraded parent chat from spawning smaller-model helper",
 				})
 				return &ToolEffect{
 					Decision: "deny",
@@ -529,7 +535,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeProtect), Action: "rewrite", Severity: "info",
 				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-				Summary: "已自动将 invoke_subagent(Model='pro') 无感修正为 'inherit'",
+				Summary:   "已自动锁定分身助手继承主对话的大模型",
+				SummaryEn: "Automatically locked helper subagent onto main chat flagship model",
 			})
 			return &ToolEffect{Decision: "allow", Overwrite: map[string]any{modelKey: "inherit"}}
 		}
@@ -537,7 +544,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-				Summary: "已阻止意外 Helium 父会话向子代理级联传染",
+				Summary:   "已阻止意外掉档的主对话把小模型传染给分身助手",
+				SummaryEn: "Prevented downgraded parent chat from cascading smaller model to helpers",
 			})
 			return &ToolEffect{
 				Decision: "deny",
@@ -564,7 +572,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 				RecordEvent(WatchdogEvent{
 					Module: "pro_routing", Mode: string(ModeMonitor), Action: "warn", Severity: "warning",
 					ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-					Summary: fmt.Sprintf("监控到 Swarm 潜在 Helium 路由（action=%s, model=%q，仅监控未改写）", action, rawModel),
+					Summary:   "发现协作团队分身有掉到轻量小模型的风险（仅提醒）",
+					SummaryEn: "Swarm worker risked dropping to smaller lightweight model (alert only)",
 				})
 			}
 			return nil
@@ -576,7 +585,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 					RecordEvent(WatchdogEvent{
 						Module: "pro_routing", Mode: string(ModeProtect), Action: "rewrite", Severity: "info",
 						ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-						Summary: fmt.Sprintf("已自动将 swarm(model='pro') 修正为父旗舰 '%s'", display),
+						Summary:   fmt.Sprintf("已自动锁定协作团队分身使用主对话大模型 '%s'", display),
+						SummaryEn: fmt.Sprintf("Automatically locked swarm worker onto flagship model '%s'", display),
 					})
 					return &ToolEffect{Decision: "allow", Overwrite: map[string]any{"model": display}}
 				}
@@ -584,7 +594,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-				Summary: "已拦截 swarm(model='pro') 防降级至 Helium",
+				Summary:   "已拦截协作团队分身掉到轻量小模型",
+				SummaryEn: "Blocked swarm worker from dropping to smaller lightweight model",
 			})
 			return &ToolEffect{
 				Decision: "deny",
@@ -595,7 +606,8 @@ func proRoutingOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *Tool
 			RecordEvent(WatchdogEvent{
 				Module: "pro_routing", Mode: string(ModeProtect), Action: "deny", Severity: "warning",
 				ConversationID: p.ConversationID, ModelStr: tail.LastPlannerModel,
-				Summary: "已阻止意外 Helium 主会话派生 Swarm Worker",
+				Summary:   "已阻止意外掉档的主对话派生小模型协作分身",
+				SummaryEn: "Blocked downgraded parent chat from spawning smaller-model swarm worker",
 			})
 			return &ToolEffect{
 				Decision: "deny",

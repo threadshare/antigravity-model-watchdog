@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -32,6 +34,7 @@ type CaseCardView struct {
 type SessionSummary struct {
 	ConversationID   string    `json:"conversationId"`
 	ShortID          string    `json:"shortId"`
+	Title            string    `json:"title,omitempty"`
 	IsSubagent       bool      `json:"isSubagent"`
 	SubagentType     string    `json:"subagentType,omitempty"`
 	LastActiveTs     int64     `json:"lastActiveTs"`
@@ -302,7 +305,7 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 			byConv[t.ConversationID] = append(byConv[t.ConversationID], t)
 		}
 	}
-	var sessions []SessionSummary
+	sessions := make([]SessionSummary, 0)
 	for cid, grp := range byConv {
 		if len(grp) == 0 {
 			continue
@@ -343,20 +346,20 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		idleMin := max(int64(0), (now-last.TimestampUnix)/60)
 		needsCompact := !isSub && last.TotalIn >= coldThresh && idleMin >= coldIdleMin
 		statusTag := "healthy"
-		statusText := "状态清爽"
+		statusText := tr(cfg, "记忆清爽", "Memory Fresh")
 
 		if strictZ > 0 {
 			statusTag = "anomaly"
-			statusText = fmt.Sprintf("出现跳过思考 · %d 次", strictZ)
+			statusText = tr(cfg, fmt.Sprintf("跳过思考 · %d 次", strictZ), fmt.Sprintf("Skipped Thinking · %dx", strictZ))
 			needsCompact = true
 		} else if adaptiveZ >= 3 && totThink == 0 {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("轻量直出 · %d 次", adaptiveZ)
+			statusText = tr(cfg, fmt.Sprintf("轻量直出 · %d 次", adaptiveZ), fmt.Sprintf("Direct Reply · %dx", adaptiveZ))
 		} else if needsCompact {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("易变笨 · 建议压缩 (%dK)", last.TotalIn/1000)
+			statusText = tr(cfg, fmt.Sprintf("建议瘦身 · %dK", last.TotalIn/1000), fmt.Sprintf("Bloated · %dK", last.TotalIn/1000))
 		} else if last.TotalIn >= coldThresh {
-			statusText = fmt.Sprintf("记忆温热 · %dK", last.TotalIn/1000)
+			statusText = tr(cfg, fmt.Sprintf("记忆温热 · %dK", last.TotalIn/1000), fmt.Sprintf("Warm · %dK", last.TotalIn/1000))
 		}
 		shortID := cid
 		if len(shortID) > 8 {
@@ -389,6 +392,9 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 	if len(sessions) > 16 {
 		sessions = sessions[:16]
 	}
+	for i := range sessions {
+		sessions[i].Title = extractConversationTitleSnippet(sessions[i].ConversationID)
+	}
 
 	// Daily Trends (14d)
 	dailyAll := computeDailySeries(turns, cutoff14d, coldThresh, baselines)
@@ -420,7 +426,7 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 			pairMap[pairKey{t.ModelLabel, t.ModelStr}] = append(pairMap[pairKey{t.ModelLabel, t.ModelStr}], t)
 		}
 	}
-	var routePairs []RoutePairStat
+	routePairs := make([]RoutePairStat, 0)
 	for pk, grp := range pairMap {
 		var totOut, totThink int64
 		var speeds []float64
@@ -464,17 +470,32 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 	adaptSessCnt := len(adaptiveZeroSessSet)
 
 	overall := "healthy"
-	headline := "当前模型智商在线，未发现降智或偷换模型"
-	subheadline := fmt.Sprintf("已体检 %d 次回复 · 近 7 日平均思考投入 %.1f%% · 响应速度 %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50))
+	headline := tr(cfg, "当前 AI 状态满血，未发现降智或偷换模型", "AI is at Full Intelligence — No Degradation Found")
+	subheadline := tr(cfg,
+		fmt.Sprintf("已扫描 %d 次回复 · 近 7 日平均思考积极度 %.1f%% · 响应速度 %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50)),
+		fmt.Sprintf("Scanned %d replies · 7d thinking effort %.1f%% · %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50)),
+	)
 
 	if strictSessCnt > 0 || mismatch7d > 0 {
 		overall = "critical"
-		headline = fmt.Sprintf("检测到明显降智信号：%d 个对话跳过思考，%d 次后台模型货不对板", strictSessCnt, mismatch7d)
-		subheadline = "建议开启下方「自动防降质」开关，并对超长老对话执行 /compact 恢复状态。"
+		headline = tr(cfg,
+			fmt.Sprintf("雷达扫出明显降智信号：%d 个对话跳过思考，%d 次后台模型货不对板", strictSessCnt, mismatch7d),
+			fmt.Sprintf("Degradation detected: %d chats skipped thinking, %d downsized backend swaps", strictSessCnt, mismatch7d),
+		)
+		subheadline = tr(cfg,
+			"建议点击「一键开启防降智守护」，并对过载老对话执行 /compact 瘦身。",
+			"Click '1-Click Enable Smart Guard' and run /compact on bloated old chats.",
+		)
 	} else if probe.BugActive && cfg.ModeOf("pro_routing") != ModeProtect {
 		overall = "warning"
-		headline = "主对话智商正常，但派出「子代理」时存在被换成小模型的降质风险"
-		subheadline = fmt.Sprintf("技术原因：内部 \"pro\" 档位当前指向轻量模型 %s，可一键锁定继承主力模型。", probe.ProTarget)
+		headline = tr(cfg,
+			"主对话智商正常，但派出的「分身助手」存在掉到小模型的风险",
+			"Main chat is sharp, but helper subagents risk dropping to a smaller model",
+		)
+		subheadline = tr(cfg,
+			"可点击「一键开启防降智守护」自动让所有分身助手继承主对话大模型。",
+			"Click '1-Click Enable Smart Guard' to lock helper agents onto your main model.",
+		)
 	}
 
 	return DashboardSnapshot{
@@ -517,4 +538,60 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		RoutePairs:    routePairs,
 		Events:        events,
 	}
+}
+
+func extractConversationTitleSnippet(cid string) string {
+	if cid == "" || strings.Contains(cid, "/") || strings.Contains(cid, `\`) || strings.Contains(cid, "..") {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	for _, sub := range []string{"antigravity", "antigravity-cli", "antigravity-ide"} {
+		tp := filepath.Join(home, ".gemini", sub, "brain", cid, ".system_generated", "logs", "transcript.jsonl")
+		f, err := os.Open(tp)
+		if err != nil {
+			continue
+		}
+		buf := make([]byte, 8192)
+		n, _ := f.Read(buf)
+		_ = f.Close()
+		if n <= 0 {
+			continue
+		}
+		for _, ln := range strings.Split(string(buf[:n]), "\n") {
+			ln = strings.TrimSpace(ln)
+			if ln == "" || !strings.Contains(ln, `"USER_INPUT"`) {
+				continue
+			}
+			var row struct {
+				Type    string `json:"type"`
+				Content string `json:"content"`
+			}
+			if json.Unmarshal([]byte(ln), &row) != nil || row.Type != "USER_INPUT" || row.Content == "" {
+				continue
+			}
+			txt := row.Content
+			if idx := strings.Index(txt, "<USER_REQUEST>"); idx >= 0 {
+				txt = txt[idx+len("<USER_REQUEST>"):]
+			}
+			if idx := strings.Index(txt, "</USER_REQUEST>"); idx >= 0 {
+				txt = txt[:idx]
+			}
+			if idx := strings.Index(txt, "<ADDITIONAL_METADATA>"); idx >= 0 {
+				txt = txt[:idx]
+			}
+			txt = strings.Join(strings.Fields(txt), " ")
+			if txt == "" {
+				continue
+			}
+			runes := []rune(txt)
+			if len(runes) > 30 {
+				return string(runes[:30]) + "…"
+			}
+			return txt
+		}
+	}
+	return ""
 }

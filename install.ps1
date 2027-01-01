@@ -156,6 +156,7 @@ if ($Mode -eq "source") {
   }
 
   Write-Host "[3/4] Staging plugin bundle to $Dest..."
+  if (Test-Path (Join-Path $Dest "model-watchdog")) { Remove-Item -Recurse -Force (Join-Path $Dest "model-watchdog") }
   Copy-Item -Force (Join-Path $SrcDir "plugin.json") (Join-Path $Dest "plugin.json")
   Copy-Item -Force (Join-Path $SrcDir "scripts\run-watchdog.ps1") (Join-Path $Dest "scripts\run-watchdog.ps1")
   Copy-Item -Force (Join-Path $SrcDir "scripts\run-watchdog.sh") (Join-Path $Dest "scripts\run-watchdog.sh")

@@ -34,7 +34,7 @@
     <text x="58" y="313" fill="#94A3B8">Confirm unread large edits &amp; expose -s/-lite swaps</text>
 
     <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
-    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ Advanced Drawer: Custom Rules &amp; 30d Backtester</text>
+    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ Advanced Tab: Custom Rules &amp; 30d Backtester</text>
   </g>
 
   <!-- Right Column: L0 -> L3 Four-Tier Cache Architecture -->

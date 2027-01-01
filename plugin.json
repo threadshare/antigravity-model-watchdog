@@ -2,13 +2,13 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "model-watchdog",
   "displayName": "Model Watchdog",
-  "version": "1.3.0",
-  "description": "Native Go model telemetry & opt-in active guard: monitors thinking token vitality, >64K cold context, backend variants, blind edits, and Pro routing.",
+  "version": "1.3.1",
+  "description": "Live AI quality radar & 1-click Smart Guard: spots why models feel degraded—subagent swaps, bloated chats, 0-thinking, blind edits & model drift.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
-    "Open the Model Watchdog dashboard to inspect recent thinking health and backend routing",
-    "Check whether any of my recent conversations have cold context (>64K) and need /compact",
-    "Add a new degradation detection case to Model Watchdog and backtest it against 30 days of local logs"
+    "Open the Model Watchdog radar to scan for model quality drops and silent backend swaps",
+    "Check which of my long conversations have overloaded memory and need /compact",
+    "Add a new degradation detection rule to Model Watchdog and backtest it against 30 days of local logs"
   ],
   "author": {
     "name": "threadshare",
@@ -18,12 +18,13 @@
   "repository": "https://github.com/threadshare/antigravity-model-watchdog",
   "license": "MIT",
   "keywords": [
-    "monitoring",
-    "telemetry",
-    "thinking-tokens",
+    "model-quality",
+    "degradation",
+    "subagents",
     "compact",
+    "thinking-tokens",
     "model-routing",
     "guardrails",
-    "mcp-app"
+    "telemetry"
   ]
 }

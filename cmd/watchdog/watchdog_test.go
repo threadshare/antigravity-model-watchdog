@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"go/parser"
 	"go/token"
@@ -169,23 +170,25 @@ func TestTieredZeroThinkingStrictVsAdaptiveSubagent(t *testing.T) {
 
 func encodeSyntheticGenMetadataBlob(modelStr string, inTok, outTok, thinkTok, visTok uint64) []byte {
 	var u []byte
-	u = protowire.AppendTag(u, 1, protowire.BytesType)
-	u = protowire.AppendString(u, modelStr)
 	u = protowire.AppendTag(u, 2, protowire.VarintType)
 	u = protowire.AppendVarint(u, inTok)
 	u = protowire.AppendTag(u, 3, protowire.VarintType)
 	u = protowire.AppendVarint(u, outTok)
-	if thinkTok > 0 {
-		u = protowire.AppendTag(u, 9, protowire.VarintType)
-		u = protowire.AppendVarint(u, thinkTok)
-	}
-	u = protowire.AppendTag(u, 11, protowire.VarintType)
+	u = protowire.AppendTag(u, 9, protowire.VarintType)
+	u = protowire.AppendVarint(u, thinkTok)
+	u = protowire.AppendTag(u, 10, protowire.VarintType)
 	u = protowire.AppendVarint(u, visTok)
 
-	var root []byte
-	root = protowire.AppendTag(root, 4, protowire.BytesType)
-	root = protowire.AppendBytes(root, u)
-	return root
+	var inner []byte
+	inner = protowire.AppendTag(inner, 4, protowire.BytesType)
+	inner = protowire.AppendBytes(inner, u)
+	inner = protowire.AppendTag(inner, 19, protowire.BytesType)
+	inner = protowire.AppendString(inner, modelStr)
+
+	var outer []byte
+	outer = protowire.AppendTag(outer, 1, protowire.BytesType)
+	outer = protowire.AppendBytes(outer, inner)
+	return outer
 }
 
 func TestHistoricalCatchupDoesNotAutoBrakeFirstHookAttach(t *testing.T) {
@@ -617,5 +620,39 @@ func TestMCPStdioProtocolAndZeroLeakExitOnStdinEOF(t *testing.T) {
 	}
 	if !strings.Contains(joined, `"lazyLoad":true`) {
 		t.Fatalf("open_watchdog should return compact <1KiB lazyLoad envelope")
+	}
+}
+
+func TestCustomRuleNotEqualAndNonNullDashboardArrays(t *testing.T) {
+	tmp := setupIsolatedEnv(t)
+	_ = os.WriteFile(filepath.Join(tmp, "watchdog_events.jsonl"), []byte("\n"), 0o644)
+
+	rule := CustomRule{
+		ID:          "ne-rule",
+		Name:        "Not Carbon",
+		Enabled:     true,
+		Metric:      "model_str",
+		Operator:    "!=",
+		TextPattern: "gemini-4-carbon",
+		MinOutTok:   10,
+	}
+	if hit, _ := EvaluateCustomRule(rule, GenTurnMetric{ModelStr: "gemini-4-carbon", OutTok: 50}); hit {
+		t.Fatalf("operator != must return false when model_str equals pattern")
+	}
+	if hit, _ := EvaluateCustomRule(rule, GenTurnMetric{ModelStr: "gemini-4-neon-s", OutTok: 50}); !hit {
+		t.Fatalf("operator != must return true when model_str differs from pattern")
+	}
+
+	t.Setenv("WATCHDOG_CONV_DIR", filepath.Join(tmp, "empty-convs"))
+	snap := BuildDashboardSnapshot(false)
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("marshal snapshot: %v", err)
+	}
+	js := string(raw)
+	for _, field := range []string{`"events":[]`, `"sessions":[]`, `"routePairs":[]`, `"customRules":[]`} {
+		if !strings.Contains(js, field) {
+			t.Fatalf("expected non-null empty array %s in snapshot JSON, got: %s", field, js)
+		}
 	}
 }

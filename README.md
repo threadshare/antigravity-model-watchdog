@@ -22,7 +22,7 @@
 
 ---
 
-## 1. Why Does an AI Model Suddenly Feel "Dumber" (Degraded)?
+## 1. Why Your AI Coding Model Suddenly Feels "Dumber"
 
 The most frustrating part of coding with AI isn't a clear error message — it's **silent quality degradation**. One day the model is sharp; the next morning it becomes sluggish, edits large files without reading them, or spawns helper subagents that return shallow, careless work. Because the UI is a black box, you can't tell whether your prompt was unclear or something degraded underneath.
 
@@ -60,14 +60,14 @@ curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-model-watch
 irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.ps1 | iex
 ```
 
-*(Or install straight from the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
+*(On macOS & Linux you can also install via the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-model-watchdog`; on native Windows use the PowerShell command above.)*
 
-### Step 2: Open to Live Radar Scan — Signals Light Up, Fix in 1 Click
+### Step 2: Open the Live Quality Radar — Diagnose & Fix in 1 Click
 
 Open **Model Watchdog** from either entrypoint in the Google Antigravity App:
-- **Left Global Sidebar**: Click **Model Watchdog** — the Watchdog radar sweeps your local conversations and lights up 5 quality signal blips sequentially;
-- **Chat Side Pane (`+` menu)**: Click **`+` → Model Watchdog** next to any active chat to spot memory overload and attach 1-click diagnostic context to your next message;
-- **1-Click Smart Guard (Zero Jargon Needed)**: All checks start in observe-only **`Alert Only`** mode (zero request mutation). Everyday users can click **`1-Click Enable Smart Guard`** right next to the radar to automatically lock helper models and guard against reckless unread/zero-thinking edits, then click **`Clean Up Old Chats`** to copy `/compact` in one tap.
+- **Left Global Sidebar**: Click **Model Watchdog** — the Watchdog radar sweeps your local conversations and lights up 5 quality signal blips sequentially.
+- **Chat Side Pane (`+` menu)**: Click **`+` → Model Watchdog** next to any active chat to spot memory overload and attach 1-click diagnostic context to your next message.
+- **1-Click Smart Guard (Safe Defaults)**: Every check starts in observe-only **`Alert Only`** mode (zero request mutation). Click **`1-Click Enable Smart Guard`** beside the radar to lock subagents onto your main model and guard against reckless unread or zero-thinking edits — then click **`Clean Up N Old Chats`** to jump to **`Chat Cleanup`** (complete with chat topic previews) and **`Copy /compact`** in one click.
 - **Automatic Language Sync**: Reads Antigravity's `hostContext.locale` automatically (`English` or `简体中文`) for both the UI and in-chat notices, with a manual selector in the top-right corner.
 
 ### Step 3: Power-User Drill-Down — Granular Controls, `</>` Tech Proof & 30-Day Backtest

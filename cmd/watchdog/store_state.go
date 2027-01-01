@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var watchdogVersion = "1.3.0"
+var watchdogVersion = "1.3.1"
 
 const (
 	defaultProbeTTLSec    = int64(3600)      // L1: 1h tier-alias probe cache
@@ -313,7 +313,7 @@ func LoadConfig() WatchdogConfig {
 	}
 	cfg = sanitizeConfig(cfg)
 
-	var userOnly []CustomRule
+	userOnly := make([]CustomRule, 0)
 	existing := make(map[string]bool)
 	for _, r := range cfg.CustomRules {
 		if r.Source == "file" {
@@ -1064,7 +1064,7 @@ func LoadRecentEvents(limit int) []WatchdogEvent {
 		return []WatchdogEvent{}
 	}
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-	var out []WatchdogEvent
+	out := make([]WatchdogEvent, 0)
 	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
 		ln := strings.TrimSpace(lines[i])
 		if ln == "" {

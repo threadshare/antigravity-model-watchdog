@@ -60,14 +60,14 @@ curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-model-watch
 irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.ps1 | iex
 ```
 
-*(也可直接用 Antigravity CLI 安装：`agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
+*(macOS / Linux 也可直接用 Antigravity CLI 安装：`agy plugin install https://github.com/threadshare/antigravity-model-watchdog`；原生 Windows 请使用上方 PowerShell 命令)*
 
 ### 第 2 步：打开即「雷达体检」—— 信号点逐个亮起，小白一键自救
 
 安装后在 Google Antigravity 客户端中有两个入口可随时打开 **Model Watchdog**：
 - **左侧全局导航栏**：点击 **Model Watchdog**，雷达会自动扫描全部历史会话，5 个降智信号点依次亮起定位隐患；
 - **聊天右侧分栏（推荐）**：点击聊天右上角 **`+` → Model Watchdog**，边写代码边看当前对话是否过载，还能一键把诊断附带到下一条消息里；
-- **一键开启防降智守护**：默认全部处于 **`仅提醒`**（零改写、零打断）；普通用户无需研究规则细节，直接在雷达旁点击 **`一键开启防降智守护`** 即可自动锁定分身大模型并拦截零思考连环改码与未读盲改，再点 **`去给老对话瘦身`** 一键复制 `/compact` 恢复满血。
+- **一键开启防降智守护**：默认全部处于 **`仅提醒`**（零改写、零打断）；普通用户无需研究规则细节，直接在雷达旁点击 **`一键开启防降智守护`** 即可自动锁定分身大模型并拦截零思考连环改码与未读盲改，再点 **`去给 N 个老对话瘦身`** 跳转至 **`老对话瘦身`** 列表（自带各对话主题摘要与记忆冷却提示），一键点击 **`复制瘦身指令 (/compact)`** 恢复满血。
 - **自动匹配客户端语言**：面板通过官方 `hostContext.locale` 自动识别软件当前是中文还是英文（聊天框提示卡也自动同步），右上角也可手动切换。
 
 ### 第 3 步：高级玩家按需下钻 —— 5 项独立细控 + `</>` 技术原理 + 30 天回测

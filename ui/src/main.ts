@@ -53,6 +53,7 @@ interface CaseCardView {
 interface SessionSummary {
   conversationId: string;
   shortId: string;
+  title?: string;
   isSubagent: boolean;
   subagentType?: string;
   lastActiveTs: number;
@@ -309,6 +310,8 @@ let toastTimer: number | null = null;
 let backtestOutput: BacktestResult | null = null;
 let backtestBusy = false;
 let pendingForceRefresh = false;
+let bootCompleted = false;
+let canAttachContext = true;
 let userEditedDraft = false;
 
 function defaultDraftForLang(l: Lang): CustomRule {
@@ -322,7 +325,7 @@ function defaultDraftForLang(l: Lang): CustomRule {
         threshold: 15,
         textPattern: '',
         minOutTok: 120,
-        modelFilter: 'neon',
+        modelFilter: '',
         message: '当前回复思考量低于 15%，若感觉回答变水建议用 /compact 瘦身',
       }
     : {
@@ -334,7 +337,7 @@ function defaultDraftForLang(l: Lang): CustomRule {
         threshold: 15,
         textPattern: '',
         minOutTok: 120,
-        modelFilter: 'neon',
+        modelFilter: '',
         message: 'Thinking dropped below 15%; run /compact if replies feel shallow',
       };
 }
@@ -357,7 +360,7 @@ function applyLang(nextLang: Lang) {
   }
 }
 
-const app = new App({ name: 'Model Watchdog', version: '1.3.0' }, {});
+const app = new App({ name: 'Model Watchdog', version: '1.3.1' }, {});
 
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 
@@ -575,7 +578,7 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
       tone: 'warn',
       title: t('派出去干活的分身助手会被换成小模型', 'Helper agents default to a smaller lightweight model'),
       why: t('导致搜索和拆分任务变敷衍', 'Makes delegated research & coding shallower'),
-      actionHint: t('可一键锁定', '1-click fix'),
+      actionHint: t('去设置 →', 'Configure →'),
       targetTab: 'advanced',
       caseId: 'pro_routing',
     });
@@ -585,7 +588,7 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
       tone: 'warn',
       title: t(`近期有 ${blindHits} 次「没看原文件就直接改代码」`, `Model edited unread large files ${blindHits} times recently`),
       why: t('凭猜测盲改容易破坏原有功能', 'Guessing file contents can break logic'),
-      actionHint: t('可一键拦截', '1-click fix'),
+      actionHint: t('去设置 →', 'Configure →'),
       targetTab: 'advanced',
       caseId: 'blind_edit',
     });
@@ -593,7 +596,7 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
   if (compactCount > 0) {
     findings.push({
       tone: 'warn',
-      title: t(`有 ${compactCount} 个老对话聊太久，记忆过载变慢`, `${compactCount} long chats have cold overloaded memory`),
+      title: t(`有 ${compactCount} 个老对话聊太久，记忆过载变慢`, `${compactCount} old long chats have stale, overloaded memory`),
       why: t('继续聊容易变水，建议瘦身', 'Run /compact to restore speed & sharpness'),
       actionHint: t('去瘦身 →', 'Clean up →'),
       targetTab: 'sessions',
@@ -719,10 +722,10 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
                   ${ICON.shieldBolt}
                   <span>${t('一键开启防降智守护', '1-Click Enable Smart Guard')}</span>
                 </button>`
-              : `<button type="button" class="success-btn" id="btn-oneclick-reset" title="${t('点击可切回默认仅提醒模式', 'Click to revert all rules to Alert Only')}">
+              : `<span class="guard-pill">
                   ${ICON.check}
-                  <span>${t('已开启防降智守护', 'Smart Guard On')}</span>
-                </button>`
+                  <span>${t('防降智守护运行中', 'Smart Guard Active')}</span>
+                </span>`
           }
           ${
             compactCount > 0
@@ -736,6 +739,13 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
             <span>${t('高级细项设置', 'Detailed Settings')}</span>
             ${ICON.arrowRight}
           </button>
+          ${
+            smartArmed
+              ? `<button type="button" class="ghost-btn" id="btn-oneclick-reset" style="height:32px" title="${t('将所有自动保护切回默认仅提醒模式', 'Revert all protections to observe-only Alert mode')}">
+                  <span>${t('切回仅提醒', 'Alert-Only')}</span>
+                </button>`
+              : ''
+          }
         </div>
       </div>
     </section>
@@ -744,23 +754,30 @@ function renderRadarHomeTab(s: DashboardSnapshot): string {
       <div class="vital-card" data-jump-tab="trends">
         <div>
           <div class="vital-label">${t('思考积极度（近 7 日）', 'Thinking Effort (7d)')}</div>
-          <div class="vital-desc">${t('回答前有没有认真动脑', 'Reasoning depth before answering')}</div>
+          <div class="vital-desc">${
+            s.kpi7d.thinkRatioPct >= 25
+              ? t('回答前思考充沛（正常 ≥25%）', 'Healthy reasoning depth (normal ≥25%)')
+              : t('近期思考偏少，留意回答变水', 'Below 25% — watch for shallow replies')
+          }</div>
         </div>
-        <div class="vital-val tone-ok">${s.kpi7d.thinkRatioPct.toFixed(0)}%</div>
+        <div class="vital-val ${s.kpi7d.thinkRatioPct >= 25 ? 'tone-ok' : 'tone-warn'}">${s.kpi7d.thinkRatioPct.toFixed(0)}%</div>
       </div>
       <div class="vital-card" data-jump-tab="trends">
         <div>
-          <div class="vital-label">${t('后台模型验真', 'Model Authenticity')}</div>
+          <div class="vital-label">${t('后台模型验真（近 7 日）', 'Model Authenticity (7d)')}</div>
           <div class="vital-desc">${swapFaults > 0 ? t('发现减配变体模型', 'Downsized swap detected') : t('未发现偷偷换缩水模型', 'Matches what you picked')}</div>
         </div>
-        <div class="vital-val ${swapFaults > 0 ? 'tone-crit' : 'tone-ok'}">${swapFaults > 0 ? `${swapFaults}` : t('原版', ' Pure')}</div>
+        <div class="vital-val ${swapFaults > 0 ? 'tone-crit' : 'tone-ok'}">${swapFaults > 0 ? `${swapFaults}` : t('原版', 'Pure')}</div>
       </div>
       <div class="vital-card" data-jump-tab="advanced">
         <div>
-          <div class="vital-label">${t('响应速度与细项保护', 'Speed & Active Guards')}</div>
-          <div class="vital-desc">${t(`平均首字 ${s.kpi7d.medTtftSec.toFixed(1)}s · 点击自定义规则`, `Wait ${s.kpi7d.medTtftSec.toFixed(1)}s · Click to customize`)}</div>
+          <div class="vital-label">${t('主动防降智保护', 'Active Auto-Guards')}</div>
+          <div class="vital-desc">${t(`平均首字 ${s.kpi7d.medTtftSec.toFixed(1)}s · 点击自定义细项`, `Wait ${s.kpi7d.medTtftSec.toFixed(1)}s · Click to customize`)}</div>
         </div>
-        <div class="vital-val">${(s.cases || []).filter((c) => c.mode === 'protect').length} / 4</div>
+        <div class="vital-val ${(s.cases || []).some((c) => c.mode === 'protect') ? 'tone-ok' : ''}">${t(
+          `${(s.cases || []).filter((c) => c.mode === 'protect').length} 项开启`,
+          `${(s.cases || []).filter((c) => c.mode === 'protect').length} On`
+        )}</div>
       </div>
     </section>
   `;
@@ -826,7 +843,7 @@ function renderCaseCard(c: CaseCardView, s: DashboardSnapshot): string {
   } else if (c.mode === 'protect' && protDesc) {
     behaviorHtml = `
       <div class="behavior-active">
-        <span class="behavior-tag">${t('自动防降质中', 'Auto-Guard On')}</span>
+        <span class="behavior-tag">${t('自动保护中', 'Auto-Guard On')}</span>
         <span>${esc(protDesc)}</span>
       </div>`;
   } else {
@@ -1114,9 +1131,11 @@ function renderSessionsTab(s: DashboardSnapshot): string {
         : `<div class="session-rows">
             ${list
               .map((sess) => {
+                const idleLimit = (s.config.params?.['cold_compact.idle_minutes'] as number) || 30;
+                const isMemoryExpired = sess.needsCompact && sess.idleMinutes >= idleLimit;
                 const tot = Math.max(1, sess.lastTotalIn);
-                const warmPct = Math.min(100, Math.round((sess.lastCachedIn / tot) * 100));
-                const coldPct = Math.max(0, 100 - warmPct);
+                const warmPct = isMemoryExpired ? 0 : Math.min(100, Math.round((sess.lastCachedIn / tot) * 100));
+                const coldPct = isMemoryExpired ? 0 : Math.max(0, 100 - warmPct);
                 const sparkBars = (sess.recentRatiosPct || [])
                   .map((v) => {
                     const h = Math.max(3, Math.min(14, Math.round((v / 75) * 14)));
@@ -1130,6 +1149,11 @@ function renderSessionsTab(s: DashboardSnapshot): string {
                     <div class="session-head">
                       <div class="session-ident">
                         <span class="session-id">#${esc(sess.shortId)}</span>
+                        ${
+                          sess.title
+                            ? `<span class="session-topic" title="${esc(sess.title)}">「${esc(sess.title)}」</span>`
+                            : ''
+                        }
                         ${
                           sess.isSubagent
                             ? `<span class="badge">${t('分身助手', 'Helper')}${sess.subagentType ? ` · ${esc(sess.subagentType)}` : ''}</span>`
@@ -1145,19 +1169,29 @@ function renderSessionsTab(s: DashboardSnapshot): string {
                             ? `<button type="button" class="primary-btn" style="height:28px;padding:0 11px" data-copy-compact="1">${ICON.copy}<span>${t('复制瘦身指令 (/compact)', 'Copy /compact')}</span></button>`
                             : ''
                         }
-                        <button type="button" class="ghost-btn" data-attach-cid="${esc(sess.conversationId)}">${ICON.attach}<span>${t('带入聊天分析', 'Attach Info')}</span></button>
+                        ${
+                          canAttachContext
+                            ? `<button type="button" class="ghost-btn" title="${t('将该对话的长度与思考量数据附加到当前聊天输入框', 'Attach diagnostic stats for this chat to your next prompt')}" data-attach-cid="${esc(sess.conversationId)}">${ICON.attach}<span>${t('带入聊天分析', 'Attach Info')}</span></button>`
+                            : ''
+                        }
                       </div>
                     </div>
 
                     <div class="session-metrics">
                       <div class="bar-track">
-                        <div class="bar-warm" style="width:${warmPct}%"></div>
-                        <div class="bar-cold" style="width:${coldPct}%"></div>
+                        ${
+                          isMemoryExpired
+                            ? `<div class="bar-expired" style="width:100%" title="${t('搁置超时，热记忆已冷却过期，下次发消息将重读全文', 'Idle past cache TTL — next message will re-read full history')}"></div>`
+                            : `<div class="bar-warm" style="width:${warmPct}%"></div><div class="bar-cold" style="width:${coldPct}%"></div>`
+                        }
                       </div>
                       <div class="metric-readouts">
                         <span>${t('对话总长', 'Length')} <b>${fmtK(sess.lastTotalIn)}</b></span>
-                        <span>${t('热记忆', 'Warm')} <b>${fmtK(sess.lastCachedIn)}</b></span>
-                        <span>${t('冷重读', 'Cold')} <b>${fmtK(sess.lastUncachedIn)}</b></span>
+                        ${
+                          isMemoryExpired
+                            ? `<span class="tone-warn">${t('热记忆已过期（下次重读全文）', 'Memory Expired (Full Re-read Next)')}</span>`
+                            : `<span>${t('热记忆', 'Warm')} <b>${fmtK(sess.lastCachedIn)}</b></span><span>${t('冷重读', 'Cold')} <b>${fmtK(sess.lastUncachedIn)}</b></span>`
+                        }
                         <span>${t('思考量', 'Thinking')} <b>${sess.avgThinkRatioPct.toFixed(0)}%</b></span>
                         ${sparkBars ? `<span class="spark">${sparkBars}</span>` : ''}
                       </div>
@@ -1264,7 +1298,7 @@ function renderTrendsTab(s: DashboardSnapshot): string {
     <section class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">${t('模型真伪核对表：界面选的模型 vs 后台真正在跑的模型', 'Model Authenticity Check: Selected Model vs. Actual Backend')}</div>
+          <div class="panel-title">${t('模型真伪核对表（近 30 天记录）：界面选的模型 vs 后台真正在跑的模型', 'Model Authenticity Check (Last 30 Days): Selected Model vs. Actual Backend')}</div>
           <div class="panel-sub">${t('如果后台偷偷切成了带 -s / -lite 等后缀的减配版模型，这里会直接标黄提示。', 'Highlights any turns where the backend ran a downsized -s / -lite variant instead of what you selected.')}</div>
         </div>
       </div>
@@ -1318,8 +1352,10 @@ function translateHistoricalSummaryEn(e: WatchdogEvent): string {
   if (m) return `Resumed long idle chat (idle ${m[1]}m, ~${m[2]} tokens); /compact advised`;
   m = s.match(/(?:观察记录|常规直出观察).*?[：:]\s*(.+?)\s*[（(].*?[）)].*?输出\s*(\d+)\s*Tokens/);
   if (m) return `Lightweight direct reply observed: ${m[1]} (${m[2]} tokens)`;
-  m = s.match(/会话意外运行在 Helium\s*\((.+?)\)/);
+  m = s.match(/(?:会话意外运行在 Helium|上一轮对话意外掉到了轻量小模型)\s*\((.+?)\)/);
   if (m) return `Helper downgraded to smaller Helium model (${m[1]})`;
+  m = s.match(/(?:未公告后端变体|疑似暗换缩水版模型|模型家族不一致|后台模型货不对板)[：:].*?(?:选择|选的是)\s*(.+?)[，,].*?(?:路由至|运行的是.*?)\s*(.+)/);
+  if (m) return `Model mismatch: picked ${m[1]}, backend ran ${m[2]}`;
   return s;
 }
 
@@ -1466,7 +1502,7 @@ function render() {
           </button>
           <button type="button" role="tab" class="tab-btn ${activeTab === 'events' ? 'active' : ''}" data-tab="events">
             <span>${t('记录', 'Log')}</span>
-            ${s.events.length > 0 ? `<span class="tab-count">${s.events.length}</span>` : ''}
+            ${(s.events?.length || 0) > 0 ? `<span class="tab-count">${s.events.length}</span>` : ''}
           </button>
         </nav>
       </div>
@@ -1532,6 +1568,7 @@ function bindEvents() {
         cold_compact: 'monitor',
         zero_thinking: 'monitor',
         blind_edit: 'monitor',
+        backend_variant: 'monitor',
       },
     });
     if (snap) {
@@ -1611,6 +1648,7 @@ function bindEvents() {
   });
 
   document.getElementById('cr-metric')?.addEventListener('change', () => {
+    userEditedDraft = true;
     readDraftRuleFromDOM();
     if (draftRule.metric === 'model_str') {
       draftRule.operator = 'contains';
@@ -1623,6 +1661,7 @@ function bindEvents() {
 
   document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      userEditedDraft = true;
       const p = btn.dataset.preset;
       if (p === 'low_think') {
         draftRule = {
@@ -1698,7 +1737,7 @@ function bindEvents() {
     btn.addEventListener('click', async () => {
       if (!state) return;
       const id = btn.dataset.toggleRule!;
-      const target = state.config.customRules.find((r) => r.id === id);
+      const target = (state.config.customRules || []).find((r) => r.id === id);
       if (!target) return;
       const updated = { ...target, enabled: !target.enabled };
       const snap = await callBackend<DashboardSnapshot>('app_save_custom_rule', { rule: updated });
@@ -1750,7 +1789,7 @@ function bindEvents() {
     btn.addEventListener('click', async () => {
       if (!state) return;
       const cid = btn.dataset.attachCid!;
-      const sess = state.sessions.find((x) => x.conversationId === cid);
+      const sess = (state.sessions || []).find((x) => x.conversationId === cid);
       if (!sess) return;
       try {
         await app.updateModelContext({
@@ -1779,7 +1818,11 @@ app.ontoolresult = (result) => {
   const sc = result?.structuredContent as Partial<DashboardSnapshot> | undefined;
   if (!sc) return;
   if (sc.lazyLoad) {
-    if (sc.forceRefresh) pendingForceRefresh = true;
+    if (bootCompleted) {
+      void refreshDashboard(Boolean(sc.forceRefresh));
+    } else if (sc.forceRefresh) {
+      pendingForceRefresh = true;
+    }
     return;
   }
   state = sc as DashboardSnapshot;
@@ -1805,6 +1848,10 @@ async function boot() {
   render();
   triggerRadarSweepPulse();
   await app.connect();
+  const caps = app.getHostCapabilities() as Record<string, unknown> | undefined;
+  if (caps && !('updateModelContext' in caps)) {
+    canAttachContext = false;
+  }
   const ctx = app.getHostContext();
   if (ctx?.theme) {
     applyDocumentTheme(ctx.theme);
@@ -1819,6 +1866,7 @@ async function boot() {
   }
   await refreshDashboard(pendingForceRefresh);
   pendingForceRefresh = false;
+  bootCompleted = true;
 }
 
 boot();

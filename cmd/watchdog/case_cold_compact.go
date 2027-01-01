@@ -61,8 +61,8 @@ func coldCompactOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *H
 			RecordEvent(WatchdogEvent{
 				Module: "cold_compact", Mode: string(ModeProtect), Action: "soft_pause", Severity: "warning",
 				ConversationID: p.ConversationID, ModelLabel: st.LastModelLabel, ModelStr: st.LastModelStr,
-				Summary:     fmt.Sprintf("冷缓存长对话暂停提醒（闲置 %d 分钟，上下文 %dK）", idleMin, tokK),
-				SummaryEn:   fmt.Sprintf("Paused cold long thread (idle %dm, %dK tokens) to suggest /compact", idleMin, tokK),
+				Summary:     fmt.Sprintf("老对话搁置过久暂停提醒（已搁置 %d 分钟，对话约 %dK）", idleMin, tokK),
+				SummaryEn:   fmt.Sprintf("Paused idle long chat (idle %dm, ~%dK) to suggest /compact", idleMin, tokK),
 				Detail:      tr(ctx.Config, "5 分钟内重发自动放行", "Resending within 5m passes through"),
 				MetricValue: float64(st.LastTotalTokens),
 			})
@@ -70,8 +70,8 @@ func coldCompactOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *H
 				Terminate: true,
 				ErrorBlock: tr(
 					ctx.Config,
-					fmt.Sprintf("[Model Watchdog 长对话冷缓存保护] 当前会话已闲置 %d 分钟，上下文达 %dK Tokens（服务端缓存可能已失效，直接发送易触发高延迟或思考压缩）。建议先执行 /compact 压缩上下文；若无需压缩，5 分钟内再次发送本条消息即可直接放行。", idleMin, tokK),
-					fmt.Sprintf("[Model Watchdog Cold Context Guard] This thread has been idle for %d min with %dK tokens (server KV cache is likely cold). Run /compact first to avoid high latency and compressed thinking, or re-send your message within 5 minutes to proceed directly.", idleMin, tokK),
+					fmt.Sprintf("[Model Watchdog 老对话瘦身提醒] 当前对话较长（约 %dK）且已搁置 %d 分钟，临时记忆已过期，直接继续聊容易变慢且回答变水。建议先输入 /compact 给对话瘦身；若不想瘦身，5 分钟内再发一次即可直接放行。", tokK, idleMin),
+					fmt.Sprintf("[Model Watchdog Long-Chat Guard] This long chat (~%dK) has been idle for %d min, so temporary memory has expired and replies may turn slow or shallow. Run /compact first to clean up, or re-send within 5 minutes to proceed directly.", tokK, idleMin),
 				),
 			}
 		}
@@ -91,8 +91,8 @@ func coldCompactOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *H
 		return &HookEffect{
 			UserMarkdown: tr(
 				ctx.Config,
-				fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 当前会话已闲置 **%d 分钟**，上下文约 **%dK Tokens**。本轮完成后建议执行 `/compact` 压缩上下文以保持响应速度与推理深度。", idleMin, tokK),
-				fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** This session was idle for **%d min** with **~%dK tokens** (KV cache likely cold). Consider running `/compact` after this turn to keep latency low and reasoning sharp.", idleMin, tokK),
+				fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 当前老对话已搁置 **%d 分钟**（总长约 **%dK**），临时记忆已过期。本轮回复后建议输入 `/compact` 给对话瘦身，保持响应速度与回答质量。", idleMin, tokK),
+				fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** This long chat (~**%dK**) sat idle for **%d min**, so temporary memory has expired. Consider running `/compact` after this turn to keep replies fast and sharp.", tokK, idleMin),
 			),
 		}
 	}
@@ -118,15 +118,15 @@ func coldCompactOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, m
 	RecordEvent(WatchdogEvent{
 		Module: "cold_compact", Mode: string(mode), Action: "warn", Severity: "warning",
 		ConversationID: p.ConversationID, ModelLabel: m.ModelLabel, ModelStr: m.ModelStr,
-		Summary:     fmt.Sprintf("冷加载 %dK Tokens（思考占比 %.1f%%，首字 %.1fs），建议 /compact", m.UncachedIn/1000, m.ThinkRatio*100, m.TTFTSec),
-		SummaryEn:   fmt.Sprintf("Cold prefill %dK tokens (think %.1f%%, TTFT %.1fs); /compact advised", m.UncachedIn/1000, m.ThinkRatio*100, m.TTFTSec),
+		Summary:     fmt.Sprintf("老对话重读 %dK 历史（等待 %.1fs，思考量缩水至 %.1f%%），建议 /compact 瘦身", m.UncachedIn/1000, m.TTFTSec, m.ThinkRatio*100),
+		SummaryEn:   fmt.Sprintf("Long chat re-read %dK history (waited %.1fs, thinking dropped to %.1f%%); /compact advised", m.UncachedIn/1000, m.TTFTSec, m.ThinkRatio*100),
 		MetricValue: float64(m.UncachedIn),
 	})
 	return &HookEffect{
 		UserMarkdown: tr(
 			ctx.Config,
-			fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 本步触发 **%dK 未缓存输入**（思考占比 **%.1f%%** / 基线 %.1f%%，首字延迟 **%.1fs**）。执行 `/compact` 可有效恢复推理深度与速度。", m.UncachedIn/1000, m.ThinkRatio*100, baseRatio*100, m.TTFTSec),
-			fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** This turn processed **%dK uncached input tokens** (thinking ratio **%.1f%%** vs %.1f%% baseline, TTFT **%.1fs**). Run `/compact` to restore reasoning depth and speed.", m.UncachedIn/1000, m.ThinkRatio*100, baseRatio*100, m.TTFTSec),
+			fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 当前老对话较长且搁置过久，本轮重读了 **%dK** 历史内容（等待 **%.1f 秒**，思考量缩水至 **%.1f%%**，平时约 %.0f%%）。发送 `/compact` 给对话瘦身即可恢复速度与回答质量。", m.UncachedIn/1000, m.TTFTSec, m.ThinkRatio*100, baseRatio*100),
+			fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** This long chat had to re-read **%dK** of history (waited **%.1fs**, and thinking dropped to **%.1f%%** vs. ~%.0f%% normal). Send `/compact` to restore speed and sharpness.", m.UncachedIn/1000, m.TTFTSec, m.ThinkRatio*100, baseRatio*100),
 		),
 	}
 }

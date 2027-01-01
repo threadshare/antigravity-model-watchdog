@@ -392,7 +392,10 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 					SetCooldownUnix(p.ConversationID, ck, now)
 					msg := cr.Message
 					if msg == "" {
-						msg = fmt.Sprintf("命中自定义规则「%s」（当前值 %.2f）", cr.Name, val)
+						msg = tr(ctx.Config,
+							fmt.Sprintf("命中自定义规则「%s」（当前值 %.2f）", cr.Name, val),
+							fmt.Sprintf("Matched custom rule \"%s\" (value %.2f)", cr.Name, val),
+						)
 					}
 					RecordEvent(WatchdogEvent{
 						Module:         "custom_rule",
@@ -403,10 +406,15 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 						ModelLabel:     m.ModelLabel,
 						ModelStr:       m.ModelStr,
 						Summary:        fmt.Sprintf("[%s] %s", cr.Name, msg),
+						SummaryEn:      fmt.Sprintf("[%s] %s", cr.Name, msg),
 						MetricValue:    val,
 					})
 					effects = append(effects, &HookEffect{
-						UserMarkdown: fmt.Sprintf("> [!WARNING]\n> **Model Watchdog 自定义规则 [%s]：** %s", cr.Name, msg),
+						UserMarkdown: tr(
+							ctx.Config,
+							fmt.Sprintf("> [!WARNING]\n> **Model Watchdog 自定义监控 [%s]：** %s", cr.Name, msg),
+							fmt.Sprintf("> [!WARNING]\n> **Model Watchdog Custom Rule [%s]:** %s", cr.Name, msg),
+						),
 					})
 				}
 			}
@@ -446,6 +454,8 @@ func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 			return !strings.Contains(target, pat), 0
 		case "==":
 			return target == pat, 0
+		case "!=":
+			return target != pat, 0
 		default:
 			return strings.Contains(target, pat), 0
 		}

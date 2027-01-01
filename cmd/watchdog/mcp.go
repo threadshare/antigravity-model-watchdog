@@ -256,8 +256,11 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 					"name":        "app_get_dashboard",
 					"description": "Fetch incremental dashboard snapshot for the UI",
 					"inputSchema": map[string]any{
-						"type":       "object",
-						"properties": map[string]any{"forceRefresh": map[string]any{"type": "boolean"}},
+						"type": "object",
+						"properties": map[string]any{
+							"forceRefresh": map[string]any{"type": "boolean"},
+							"hostLocale":   map[string]any{"type": "string"},
+						},
 					},
 					"_meta": appOnlyMeta,
 				},
@@ -267,9 +270,11 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 					"inputSchema": map[string]any{
 						"type": "object",
 						"properties": map[string]any{
-							"setMode":  map[string]any{"type": "object"},
-							"setParam": map[string]any{"type": "object"},
-							"config":   map[string]any{"type": "object"},
+							"setLocale": map[string]any{"type": "string"},
+							"setMode":   map[string]any{"type": "object"},
+							"setModes":  map[string]any{"type": "object"},
+							"setParam":  map[string]any{"type": "object"},
+							"config":    map[string]any{"type": "object"},
 						},
 					},
 					"_meta": appOnlyMeta,

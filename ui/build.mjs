@@ -723,6 +723,22 @@ select:focus, input:focus { border-color: var(--accent); background: var(--surfa
 .bar-track { flex: 1 1 160px; height: 6px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; display: flex; }
 .bar-warm { background: var(--ok); height: 100%; }
 .bar-cold { background: var(--warn); height: 100%; }
+.bar-expired { background: repeating-linear-gradient(135deg, rgba(245, 158, 11, 0.78), rgba(245, 158, 11, 0.78) 6px, rgba(245, 158, 11, 0.36) 6px, rgba(245, 158, 11, 0.36) 12px); height: 100%; }
+.session-topic { font-size: 12px; color: var(--fg-secondary); font-weight: 500; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--ok-border);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .metric-readouts { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: var(--fg-muted); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 .metric-readouts b { color: var(--fg-secondary); font-weight: 600; }
 

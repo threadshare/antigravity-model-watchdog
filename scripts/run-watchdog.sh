@@ -5,7 +5,7 @@
 #   MCP startup atomically bootstraps a SHA-256-verified release binary into writable PLUGIN_DATA/bin/.
 set -eu
 
-VERSION="1.3.0"
+VERSION="1.3.1"
 REPO="threadshare/antigravity-model-watchdog"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOT_DIR="${PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
@@ -63,6 +63,9 @@ fi
 
 mkdir -p "${DATA_DIR}/bin"
 LOCK_DIR="${DATA_DIR}/bin/.bootstrap.lock"
+if [ -d "$LOCK_DIR" ]; then
+  find "$LOCK_DIR" -maxdepth 0 -mmin +2 -exec rmdir {} \; 2>/dev/null || true
+fi
 TMP_STAGE=""
 cleanup() {
   if [ -n "$TMP_STAGE" ] && [ -d "$TMP_STAGE" ]; then

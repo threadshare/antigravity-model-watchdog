@@ -111,6 +111,7 @@ install_from_source() {
   mv -f "${TMP_BIN}" "${DEST_DIR}/bin/watchdog"
 
   echo "[3/4] Staging Antigravity plugin bundle to ${DEST_DIR}..."
+  rm -rf "${DEST_DIR}/model-watchdog"
   cp "${SRC_DIR}/plugin.json" "${DEST_DIR}/plugin.json"
   cp "${SRC_DIR}/hooks.json" "${DEST_DIR}/hooks.json"
   cp "${SRC_DIR}/mcp_config.json" "${DEST_DIR}/mcp_config.json"
@@ -184,6 +185,7 @@ install_from_prebuilt() {
   fi
 
   echo "[3/4] Extracting plugin bundle to ${DEST_DIR}..."
+  rm -rf "${DEST_DIR}/model-watchdog"
   mkdir -p "${TMP_DIR}/extract" "$(dirname "${DEST_DIR}")" "${DEST_DIR}/bin"
   tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}/extract"
   # Atomic binary swap so an active `watchdog mcp` process never hits ETXTBSY on Linux
