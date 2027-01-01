@@ -227,6 +227,12 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 		appOnlyMeta := map[string]any{
 			"ui": map[string]any{"visibility": []string{"app"}},
 		}
+		readOnlyAnnotations := map[string]any{
+			"readOnlyHint":    true,
+			"destructiveHint": false,
+			"idempotentHint":  true,
+			"openWorldHint":   false,
+		}
 		return map[string]any{
 			"tools": []any{
 				map[string]any{
@@ -239,6 +245,7 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 							"forceRefresh": map[string]any{"type": "boolean", "description": "Force baseline & probe cache refresh"},
 						},
 					},
+					"annotations": readOnlyAnnotations,
 					"_meta": map[string]any{
 						"ui": map[string]any{
 							"resourceUri": appResourceURI,
@@ -262,7 +269,8 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 							"hostLocale":   map[string]any{"type": "string"},
 						},
 					},
-					"_meta": appOnlyMeta,
+					"annotations": readOnlyAnnotations,
+					"_meta":       appOnlyMeta,
 				},
 				map[string]any{
 					"name":        "app_update_config",
@@ -307,7 +315,8 @@ func handleMCPMethod(method string, rawParams json.RawMessage) (any, *jsonRPCErr
 							"days": map[string]any{"type": "number"},
 						},
 					},
-					"_meta": appOnlyMeta,
+					"annotations": readOnlyAnnotations,
+					"_meta":       appOnlyMeta,
 				},
 				map[string]any{
 					"name":        "app_clear_events",

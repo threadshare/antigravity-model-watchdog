@@ -618,6 +618,9 @@ func TestMCPStdioProtocolAndZeroLeakExitOnStdinEOF(t *testing.T) {
 	if !strings.Contains(joined, "aux_pane") || !strings.Contains(joined, "global") {
 		t.Fatalf("tools/list missing Antigravity UI entrypoints")
 	}
+	if !strings.Contains(joined, `"readOnlyHint":true`) || !strings.Contains(joined, `"destructiveHint":false`) {
+		t.Fatalf("tools/list missing readOnlyHint/destructiveHint annotations for v2.43+ Auto-mode approval")
+	}
 	if !strings.Contains(joined, `"lazyLoad":true`) {
 		t.Fatalf("open_watchdog should return compact <1KiB lazyLoad envelope")
 	}
@@ -654,5 +657,29 @@ func TestCustomRuleNotEqualAndNonNullDashboardArrays(t *testing.T) {
 		if !strings.Contains(js, field) {
 			t.Fatalf("expected non-null empty array %s in snapshot JSON, got: %s", field, js)
 		}
+	}
+}
+
+func TestBacktestAliasesAndExtraThinkingTierLabels(t *testing.T) {
+	if got := ClassifyThinkingExpectation(GenTurnMetric{ModelLabel: "Gemini Helium (Extra)", ModelStr: "gemini-helium-extra"}, BaselineStore{}); got != "strict" {
+		t.Fatalf("expected Extra thinking tier to classify as strict, got %q", got)
+	}
+	if got := ClassifyThinkingExpectation(GenTurnMetric{ModelLabel: "Gemini Neon (Max)", ModelStr: "gemini-4-neon-max"}, BaselineStore{}); got != "strict" {
+		t.Fatalf("expected Max thinking tier to classify as strict, got %q", got)
+	}
+
+	aliasRule := CustomRule{
+		ID:        "alias-zero-think",
+		Enabled:   true,
+		Metric:    "think_tokens",
+		Operator:  "eq",
+		Threshold: 0,
+		MinOutTok: 32,
+	}
+	if hit, _ := EvaluateCustomRule(aliasRule, GenTurnMetric{OutTok: 120, ThinkTok: 0}); !hit {
+		t.Fatalf("expected metric=think_tokens op=eq to match 0-thinking turn")
+	}
+	if hit, _ := EvaluateCustomRule(aliasRule, GenTurnMetric{OutTok: 120, ThinkTok: 45}); hit {
+		t.Fatalf("expected metric=think_tokens op=eq not to match non-zero thinking turn")
 	}
 }

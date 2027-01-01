@@ -432,6 +432,36 @@ func syncConversationTailL0(p HookPayload, cfg WatchdogConfig, quiet bool) map[s
 
 // --- Zero-Compile Custom Declarative Rules & 30-Day Backtester ---
 
+func normalizeRuleMetric(m string) string {
+	switch strings.ToLower(strings.TrimSpace(m)) {
+	case "think_tokens", "thinking_tokens", "think_tok":
+		return "think_tok"
+	case "think_ratio", "think_ratio_pct":
+		return "think_ratio_pct"
+	default:
+		return strings.ToLower(strings.TrimSpace(m))
+	}
+}
+
+func normalizeRuleOperator(op string) string {
+	switch strings.ToLower(strings.TrimSpace(op)) {
+	case "eq", "==", "=":
+		return "=="
+	case "ne", "neq", "!=":
+		return "!="
+	case "lt", "<":
+		return "<"
+	case "lte", "le", "<=":
+		return "<="
+	case "gt", ">":
+		return ">"
+	case "gte", "ge", ">=":
+		return ">="
+	default:
+		return strings.ToLower(strings.TrimSpace(op))
+	}
+}
+
 func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 	if t.OutTok < rule.MinOutTok {
 		return false, 0
@@ -443,13 +473,15 @@ func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 			return false, 0
 		}
 	}
-	if rule.Metric == "model_str" {
+	metric := normalizeRuleMetric(rule.Metric)
+	op := normalizeRuleOperator(rule.Operator)
+	if metric == "model_str" {
 		pat := strings.ToLower(strings.TrimSpace(rule.TextPattern))
 		if pat == "" {
 			return false, 0
 		}
 		target := strings.ToLower(t.ModelStr)
-		switch rule.Operator {
+		switch op {
 		case "not_contains":
 			return !strings.Contains(target, pat), 0
 		case "==":
@@ -462,7 +494,7 @@ func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 	}
 
 	var val float64
-	switch rule.Metric {
+	switch metric {
 	case "think_ratio_pct":
 		val = t.ThinkRatio * 100.0
 	case "think_tok":
@@ -477,9 +509,11 @@ func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 		return false, 0
 	}
 
-	switch rule.Operator {
+	switch op {
 	case "==":
 		return val == rule.Threshold, val
+	case "!=":
+		return val != rule.Threshold, val
 	case "<":
 		return val < rule.Threshold, val
 	case "<=":
