@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(Pure%20Go)-16A34A" alt="Zero Process Leaks"/>
   <img src="https://img.shields.io/badge/i18n-Auto%20Host%20Locale%20(EN%20%2F%20中文)-6366F1" alt="Automatic Host Locale"/>
   <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
+  <a href="https://www.tensorblock.co/mcp/servers/github-threadshare-antigravity-model-watchdog-01227a92"><img src="https://mcp-index.tensorblock.co/v1/servers/github-threadshare-antigravity-model-watchdog-01227a92/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 ---
