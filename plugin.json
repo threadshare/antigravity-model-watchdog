@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "model-watchdog",
   "displayName": "Model Watchdog",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Live AI quality radar & 1-click Smart Guard: spots why models feel degraded—subagent swaps, bloated chats, 0-thinking, blind edits & model drift.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

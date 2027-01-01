@@ -149,7 +149,8 @@ if ($Mode -eq "source") {
     New-Item -ItemType Directory -Force -Path (Join-Path $Dest "bin"), (Join-Path $Dest "scripts"), (Join-Path $Dest "assets"), (Join-Path $Dest "skills\model-watchdog"), (Join-Path $Dest "rules.d") | Out-Null
     Prepare-WindowsBinarySwap $Dest
     $env:CGO_ENABLED = "0"
-    & go build -trimpath -ldflags="-s -w" -o (Join-Path $Dest "bin\watchdog.exe") ./cmd/watchdog
+    $SemVer = (Get-Content (Join-Path $SrcDir "plugin.json") -Raw | ConvertFrom-Json).version
+    & go build -trimpath -ldflags="-s -w -X main.watchdogVersion=$SemVer" -o (Join-Path $Dest "bin\watchdog.exe") ./cmd/watchdog
     if ($LASTEXITCODE -ne 0) { throw "go build failed" }
   } finally {
     Pop-Location
