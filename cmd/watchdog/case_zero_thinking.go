@@ -31,10 +31,15 @@ func ClassifyThinkingExpectation(t GenTurnMetric, baselines BaselineStore) strin
 
 	isReadOnlyResearchSub := sub == "research"
 	isExplicitMedium := strings.Contains(lbl, "(medium)") || strings.HasSuffix(mstr, "-medium")
+	isKnownReasoningFamily := strings.HasPrefix(mstr, "gemini-") || strings.HasPrefix(mstr, "claude-")
+	isExtraOrMaxTierID := isKnownReasoningFamily && (strings.HasSuffix(mstr, "-extra") ||
+		strings.HasSuffix(mstr, "-max") ||
+		strings.Contains(mstr, "-tiered-extra") ||
+		strings.Contains(mstr, "-tiered-max"))
 	isExplicitHigh := strings.Contains(lbl, "(high)") || strings.Contains(lbl, "(xhigh)") ||
 		strings.Contains(lbl, "(extra)") || strings.Contains(lbl, "(max)") ||
 		strings.Contains(mstr, "-high") || strings.Contains(mstr, "-xhigh") ||
-		strings.Contains(mstr, "-extra") || strings.Contains(mstr, "-max")
+		isExtraOrMaxTierID
 	isNeon := strings.Contains(lbl, "neon") || strings.Contains(mstr, "neon")
 
 	if (isExplicitHigh || (isNeon && !isExplicitMedium)) && !isReadOnlyResearchSub {

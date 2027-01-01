@@ -1,10 +1,17 @@
 # Windows launcher for Model Watchdog (supports prebuilt bin\watchdog.exe and automatic PLUGIN_DATA bootstrap).
 $ErrorActionPreference = "Stop"
-$Version = "1.3.1"
 $Repo = "threadshare/antigravity-model-watchdog"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $ScriptDir }
+$Version = "1.3.2"
+$PluginJsonPath = Join-Path $RootDir "plugin.json"
+if (Test-Path $PluginJsonPath) {
+  try {
+    $ParsedVer = (Get-Content $PluginJsonPath -Raw | ConvertFrom-Json).version
+    if ($ParsedVer) { $Version = $ParsedVer }
+  } catch {}
+}
 $BundledExe = Join-Path $RootDir "bin\watchdog.exe"
 
 if (Test-Path $BundledExe) {

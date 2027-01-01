@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -491,6 +492,10 @@ func EvaluateCustomRule(rule CustomRule, t GenTurnMetric) (bool, float64) {
 		default:
 			return strings.Contains(target, pat), 0
 		}
+	}
+
+	if math.IsNaN(rule.Threshold) || math.IsInf(rule.Threshold, 0) {
+		return false, 0
 	}
 
 	var val float64

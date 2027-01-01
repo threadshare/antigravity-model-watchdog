@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -666,6 +667,27 @@ func TestBacktestAliasesAndExtraThinkingTierLabels(t *testing.T) {
 	}
 	if got := ClassifyThinkingExpectation(GenTurnMetric{ModelLabel: "Gemini Neon (Max)", ModelStr: "gemini-4-neon-max"}, BaselineStore{}); got != "strict" {
 		t.Fatalf("expected Max thinking tier to classify as strict, got %q", got)
+	}
+	for _, nonThinking := range []GenTurnMetric{
+		{ModelLabel: "Qwen Max", ModelStr: "qwen-max"},
+		{ModelLabel: "Qwen 2.5 Max", ModelStr: "qwen-max-2025-01-25"},
+		{ModelLabel: "Custom Extra Lite", ModelStr: "custom-extra-lite"},
+	} {
+		if got := ClassifyThinkingExpectation(nonThinking, BaselineStore{}); got != "none" {
+			t.Fatalf("expected non-reasoning BYOK model %+v to classify as none, got %q", nonThinking, got)
+		}
+	}
+
+	nanRule := CustomRule{
+		ID:        "nan-guard",
+		Enabled:   true,
+		Metric:    "think_tokens",
+		Operator:  "ne",
+		Threshold: math.NaN(),
+		MinOutTok: 1,
+	}
+	if hit, _ := EvaluateCustomRule(nanRule, GenTurnMetric{OutTok: 120, ThinkTok: 0}); hit {
+		t.Fatalf("expected NaN threshold never to match")
 	}
 
 	aliasRule := CustomRule{

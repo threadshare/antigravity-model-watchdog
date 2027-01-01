@@ -360,7 +360,7 @@ function applyLang(nextLang: Lang) {
   }
 }
 
-const app = new App({ name: 'Model Watchdog', version: '1.3.1' }, {});
+const app = new App({ name: 'Model Watchdog', version: '1.3.2' }, {});
 
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 

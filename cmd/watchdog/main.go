@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -193,9 +194,13 @@ func runBacktestCLI(args []string) int {
 		case strings.HasPrefix(a, "--op="):
 			rule.Operator = strings.TrimPrefix(a, "--op=")
 		case strings.HasPrefix(a, "--threshold="):
-			if v, err := strconv.ParseFloat(strings.TrimPrefix(a, "--threshold="), 64); err == nil {
-				rule.Threshold = v
+			rawThresh := strings.TrimPrefix(a, "--threshold=")
+			v, err := strconv.ParseFloat(rawThresh, 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				fmt.Fprintf(os.Stderr, "invalid --threshold=%q: must be a finite number\n", rawThresh)
+				return 2
 			}
+			rule.Threshold = v
 		case strings.HasPrefix(a, "--pattern="):
 			rule.TextPattern = strings.TrimPrefix(a, "--pattern=")
 		case strings.HasPrefix(a, "--model="):
@@ -210,8 +215,9 @@ func runBacktestCLI(args []string) int {
 			}
 		}
 	}
+	isModelMetric := normalizeRuleMetric(rule.Metric) == "model_str"
 	if rule.MinOutTok < 0 {
-		if rule.Metric == "model_str" {
+		if isModelMetric {
 			rule.MinOutTok = 1
 		} else {
 			rule.MinOutTok = 80
@@ -223,7 +229,7 @@ func runBacktestCLI(args []string) int {
 		fmt.Println(string(b))
 		return 0
 	}
-	if rule.Metric == "model_str" {
+	if isModelMetric {
 		fmt.Printf("Backtest (%dd): matched %d / %d turns (%.2f%%) for %s %s %q\n",
 			res.WindowDays, res.MatchedCount, res.TotalChecked, res.MatchRatePct,
 			rule.Metric, rule.Operator, rule.TextPattern)

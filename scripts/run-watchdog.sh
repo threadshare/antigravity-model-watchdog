@@ -5,10 +5,14 @@
 #   MCP startup atomically bootstraps a SHA-256-verified release binary into writable PLUGIN_DATA/bin/.
 set -eu
 
-VERSION="1.3.1"
-REPO="threadshare/antigravity-model-watchdog"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOT_DIR="${PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
+VERSION=""
+if [ -f "${ROOT_DIR}/plugin.json" ]; then
+  VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${ROOT_DIR}/plugin.json" 2>/dev/null | head -n 1)"
+fi
+[ -z "$VERSION" ] && VERSION="1.3.2"
+REPO="threadshare/antigravity-model-watchdog"
 
 if [ -x "${ROOT_DIR}/bin/watchdog" ]; then
   exec "${ROOT_DIR}/bin/watchdog" "$@"
