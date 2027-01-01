@@ -121,6 +121,7 @@ install_from_source() {
   cp "${SRC_DIR}/README.md" "${DEST_DIR}/README.md"
   cp "${SRC_DIR}/README.zh-CN.md" "${DEST_DIR}/README.zh-CN.md"
   cp "${SRC_DIR}/assets/"*.svg "${DEST_DIR}/assets/"
+  [ -f "${SRC_DIR}/assets/logo.png" ] && cp "${SRC_DIR}/assets/logo.png" "${DEST_DIR}/assets/logo.png"
   cp "${SRC_DIR}/skills/model-watchdog/SKILL.md" "${DEST_DIR}/skills/model-watchdog/SKILL.md"
   if [ -d "${SRC_DIR}/rules.d" ]; then
     cp -R "${SRC_DIR}/rules.d/." "${DEST_DIR}/rules.d/"

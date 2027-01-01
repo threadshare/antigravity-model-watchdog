@@ -163,6 +163,9 @@ if ($Mode -eq "source") {
   Copy-Item -Force (Join-Path $SrcDir "README.md") (Join-Path $Dest "README.md")
   Copy-Item -Force (Join-Path $SrcDir "README.zh-CN.md") (Join-Path $Dest "README.zh-CN.md")
   Copy-Item -Force (Join-Path $SrcDir "assets\*.svg") (Join-Path $Dest "assets\")
+  if (Test-Path (Join-Path $SrcDir "assets\logo.png")) {
+    Copy-Item -Force (Join-Path $SrcDir "assets\logo.png") (Join-Path $Dest "assets\logo.png")
+  }
   Copy-Item -Force (Join-Path $SrcDir "skills\model-watchdog\SKILL.md") (Join-Path $Dest "skills\model-watchdog\SKILL.md")
   if (Test-Path (Join-Path $SrcDir "rules.d\*")) {
     Copy-Item -Recurse -Force (Join-Path $SrcDir "rules.d\*") (Join-Path $Dest "rules.d\")

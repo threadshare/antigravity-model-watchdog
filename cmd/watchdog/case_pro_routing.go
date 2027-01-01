@@ -13,19 +13,19 @@ import (
 
 var CaseProRouting = CaseDef{
 	ID:           "pro_routing",
-	Title:        "Pro 档位防降级",
-	Subtitle:     "防止子代理 / Swarm / Workflow 传入 \"pro\" 别名时被静默降级至 Helium 及级联传染",
+	Title:        "Pro 别名路由保护",
+	Subtitle:     "子代理或工作流指定 \"pro\" 模型时，防止被服务端静默分配至轻量模型 Helium",
 	AllowProtect: true,
-	MonitorDesc:  "发现会话落入 Helium 或工具传入 \"pro\" 时仅记录事件并温和提醒，不改写任何工具参数。",
-	ProtectDesc:  "自动把 invoke_subagent(pro) 无感修正为 inherit、把 swarm(pro) 修正为父旗舰显示名，并在上游修复后自动休眠。",
+	MonitorDesc:  "记录降级调用并提示，不修改任何工具参数。",
+	ProtectDesc:  "自动将子代理 \"pro\" 参数修正为继承当前主会话模型；上游修复后自动停用。",
 	StatusPill: func(probe ProbeCache, _ WatchdogConfig) *CaseStatusPill {
 		if !probe.ProbeKnown {
-			return &CaseStatusPill{Text: "等待首次会话探测", Tone: "neutral"}
+			return &CaseStatusPill{Text: "待探测", Tone: "neutral"}
 		}
 		if probe.BugActive {
-			return &CaseStatusPill{Text: fmt.Sprintf("当前服务端 \"pro\" → %s", probe.ProTarget), Tone: "warn"}
+			return &CaseStatusPill{Text: fmt.Sprintf("pro → %s", probe.ProTarget), Tone: "warn"}
 		}
-		return &CaseStatusPill{Text: fmt.Sprintf("当前服务端 \"pro\" → %s (正常)", probe.ProTarget), Tone: "ok"}
+		return &CaseStatusPill{Text: fmt.Sprintf("pro → %s", probe.ProTarget), Tone: "ok"}
 	},
 	OnSessionStart: proRoutingOnSessionStart,
 	OnPreInvoke:    proRoutingOnPreInvoke,
@@ -317,10 +317,10 @@ func proRoutingOnSessionStart(ctx *CaseContext, p HookPayload, mode ModuleMode) 
 			probe.RetireNotified = true
 			saveProbeCache(probe)
 			return &HookEffect{
-				UserMarkdown: fmt.Sprintf(
-					"> [!TIP]\n> **Model Watchdog：** 上游 `\"pro\"` 档位路由已连续 %d 天正常指向 **`%s`**（非 Helium），Pro 路由主动守护已自动进入零干预休眠状态（本提示仅出现一次）。",
-					max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400),
-					probe.ProTarget,
+				UserMarkdown: tr(
+					ctx.Config,
+					fmt.Sprintf("> [!TIP]\n> **Model Watchdog：** 上游 `\"pro\"` 别名已连续 %d 天正常指向 **`%s`**，Pro 路由保护已自动转为零干预待机状态（本提示仅显示一次）。", max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400), probe.ProTarget),
+					fmt.Sprintf("> [!TIP]\n> **Model Watchdog:** Upstream `\"pro\"` routing has resolved cleanly to **`%s`** for %d days. Pro Alias Routing protection has automatically entered zero-intervention standby (shown once).", probe.ProTarget, max(int64(1), (ctx.NowUnix-probe.CleanSince)/86400)),
 				),
 			}
 		}
@@ -359,20 +359,30 @@ func proRoutingOnPreInvoke(ctx *CaseContext, p HookPayload, mode ModuleMode) *Ho
 		ConversationID: p.ConversationID,
 		ModelStr:       tail.LastPlannerModel,
 		Summary:        fmt.Sprintf("会话意外运行在 Helium (%s)", tail.LastPlannerModel),
-		Detail:         fmt.Sprintf("当前 'pro' 别名映射至 %s", proTarget),
+		SummaryEn:      fmt.Sprintf("Session unexpectedly routed to Helium (%s)", tail.LastPlannerModel),
+		Detail:         fmt.Sprintf("pro -> %s", proTarget),
 	})
 
-	modeHint := "当前处于「仅监控」模式，可在 Watchdog 面板开启「Pro 档位主动守护」自动拦截修复。"
 	agentNote := ""
 	if mode == ModeProtect {
-		modeHint = "「Pro 档位主动守护」已启用，将自动阻止向子代理传染；请在模型选择器切回目标旗舰模型。"
 		agentNote = fmt.Sprintf("[model-watchdog] Previous step ran on '%s'. Do not pass 'pro' to subagents, workflows, or CreateConversation.", tail.LastPlannerModel)
 	}
 	return &HookEffect{
 		AgentNote: agentNote,
-		UserMarkdown: fmt.Sprintf(
-			"> [!WARNING]\n> **Model Watchdog：** 上一轮会话运行在 **`%s`**（当前服务端 `\"pro\"` 别名映射至 `%s`）。%s",
-			tail.LastPlannerModel, proTarget, modeHint,
+		UserMarkdown: tr(
+			ctx.Config,
+			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 上一轮会话运行在 **`%s`**（当前服务端 `\"pro\"` 路由至 `%s`）。%s",
+				tail.LastPlannerModel, proTarget,
+				map[bool]string{
+					true:  "Pro 路由保护已启用，将自动阻止向子代理传播；请在模型选择器切回目标主力模型。",
+					false: "如需自动修正子代理路由，可在 Model Watchdog 面板启用「Pro 别名路由保护」。",
+				}[mode == ModeProtect]),
+			fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** Previous turn ran on **`%s`** (server `\"pro\"` currently routes to `%s`). %s",
+				tail.LastPlannerModel, proTarget,
+				map[bool]string{
+					true:  "Pro Alias Routing protection is active and preventing subagent cascade; switch your UI model picker back to your target model.",
+					false: "Enable 'Pro Alias Routing' protection in the Model Watchdog panel to prevent subagent downgrades automatically.",
+				}[mode == ModeProtect]),
 		),
 	}
 }

@@ -343,20 +343,20 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		idleMin := max(int64(0), (now-last.TimestampUnix)/60)
 		needsCompact := !isSub && last.TotalIn >= coldThresh && idleMin >= coldIdleMin
 		statusTag := "healthy"
-		statusText := "🟢 缓存温热 / 正常"
+		statusText := "缓存有效"
 
 		if strictZ > 0 {
 			statusTag = "anomaly"
-			statusText = fmt.Sprintf("🔴 High/XHigh 零思考异常 (%d 步)", strictZ)
+			statusText = fmt.Sprintf("零思考异常 · %d 步", strictZ)
 			needsCompact = true
 		} else if adaptiveZ >= 3 && totThink == 0 {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("🟡 动态档/子代理全程 0 思考 (%d 步 · 观察)", adaptiveZ)
+			statusText = fmt.Sprintf("无思考直出 · %d 步", adaptiveZ)
 		} else if needsCompact {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("❄️ 缓存已冷 (%dK) · 建议先 /compact", last.TotalIn/1000)
+			statusText = fmt.Sprintf("建议压缩 · %dK", last.TotalIn/1000)
 		} else if last.TotalIn >= coldThresh {
-			statusText = fmt.Sprintf("🟢 长上下文热缓存中 (%dK)", last.TotalIn/1000)
+			statusText = fmt.Sprintf("缓存有效 · %dK", last.TotalIn/1000)
 		}
 		shortID := cid
 		if len(shortID) > 8 {
@@ -464,23 +464,17 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 	adaptSessCnt := len(adaptiveZeroSessSet)
 
 	overall := "healthy"
-	headline := "主力模型推理运行健康，未检测到 High/XHigh 思考锁死或静默切流"
-	subheadline := fmt.Sprintf("已审计本地 %d 条请求；近 7 天思考占比 %.1f%%，中位解码 %.0f tok/s。", len(turns), ratio7d, percentileFloat(speeds7d, 0.50))
+	headline := "模型推理与路由状态正常"
+	subheadline := fmt.Sprintf("已分析 %d 次请求 · 近 7 日思考占比 %.1f%% · 中位吞吐 %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50))
 
 	if strictSessCnt > 0 || mismatch7d > 0 {
 		overall = "critical"
-		headline = fmt.Sprintf("近 7 天发现 %d 个 High/XHigh 会话（共 %d 步）零思考异常、%d 次静默后端偏移", strictSessCnt, strictZeroTurns, mismatch7d)
-		subheadline = "建议在下方开启「零思考失智保护」与「冷长上下文保护」，并在恢复长会话前执行 /compact。"
+		headline = fmt.Sprintf("检测到 %d 个深度推理零思考会话，%d 次后端模型偏移", strictSessCnt, mismatch7d)
+		subheadline = "建议启用「深度推理零思考保护」，并在恢复长对话前执行 /compact 压缩上下文。"
 	} else if probe.BugActive && cfg.ModeOf("pro_routing") != ModeProtect {
 		overall = "warning"
-		headline = fmt.Sprintf("主力推理健康（High/XHigh 零思考 0 次），但服务端 \"pro\" 别名仍指向 %s", probe.ProTarget)
-		if adaptSessCnt > 0 {
-			subheadline = fmt.Sprintf("另有 %d 个 Medium/只读子代理会话（共 %d 步）走动态 0 思考路径（非故障）；如需防止子代理误降级可开启「Pro 档位主动守护」。", adaptSessCnt, adaptiveZeroTurns)
-		} else {
-			subheadline = "如需防止子代理/Swarm 传入 \"pro\" 时误降级至 Helium，可在下方开启「Pro 档位主动守护」。"
-		}
-	} else if adaptSessCnt > 0 {
-		subheadline = fmt.Sprintf("近 7 天思考占比 %.1f%%；记录到 %d 个 Medium/只读子代理会话（共 %d 步）走动态 0 思考路径（观察级，非故障）。", ratio7d, adaptSessCnt, adaptiveZeroTurns)
+		headline = "推理状态正常 · Pro 别名存在降级风险"
+		subheadline = fmt.Sprintf("服务端当前将 \"pro\" 路由至 %s，派发子代理时可能降级。", probe.ProTarget)
 	}
 
 	return DashboardSnapshot{

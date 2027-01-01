@@ -1,5 +1,11 @@
 <p align="center">
-  <img src="./assets/hero-banner.svg" alt="Antigravity Model Watchdog" width="100%"/>
+  <img src="./assets/logo.png" alt="Model Watchdog Logo" width="92" height="92" />
+</p>
+
+<h1 align="center">Model Watchdog</h1>
+
+<p align="center">
+  <b>看清每一次回复背后的真实思考量、缓存冷热与实际执行模型——默认零侵入仅监控，按需一键开启主动保护。</b>
 </p>
 
 <p align="center">
@@ -7,166 +13,143 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Antigravity-Native%20Plugin%20%2B%20MCP%20App-2563EB" alt="Antigravity Native Plugin"/>
   <img src="https://img.shields.io/badge/Go-Static%20Binary%20(CGO__ENABLED%3D0)-00ADD8?logo=go&logoColor=white" alt="Go 静态单二进制"/>
-  <img src="https://img.shields.io/badge/SQLite-Pure%20Go%20In--Process-10B981" alt="纯 Go 进程内 SQLite"/>
-  <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(AST%20Verified)-22C55E" alt="零进程泄露"/>
-  <img src="https://img.shields.io/badge/MCP%20App-Native%20UI%20Panel-6366F1" alt="原生 MCP App 面板"/>
-  <img src="https://img.shields.io/badge/Marketplace-agy%20validate%20--strict-2563EB" alt="官方严格插件校验通过"/>
-  <img src="https://img.shields.io/badge/License-MIT-FBBF24" alt="MIT License"/>
+  <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(AST%20Verified)-16A34A" alt="零进程泄露"/>
+  <img src="https://img.shields.io/badge/i18n-Auto%20Host%20Locale%20(中文%20%2F%20EN)-6366F1" alt="中英双语自动适配"/>
+  <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
 </p>
-
-一个严格遵循 **Google Antigravity 原生插件 + MCP App UI 规范**（完全通过官方 `agy plugin validate --strict` 市场标准检测）、**默认仅监控（零侵入）、按需一键开启主动守护、零进程泄露**的 Go 原生模型健康监控与治理中心。
-
-编译为单一 `CGO_ENABLED=0` 静态二进制并内嵌 `@modelcontextprotocol/ext-apps` 原生交互界面（支持面板右上角 **`中文 / EN`** 实时双语切换），在进程内只读解码本地 SQLite（`gen_metadata` 与 `executor_metadata`）及 `transcript.jsonl`，帮你实时看清并治理：
-
-- **分级零思考识别（`think_tok == 0`）** —— 智能区分 `High`/`XHigh` 主力编码模型的真实思考锁死故障，与 `Medium` 动态档位 / 只读 `research` 子代理正常的快速直出（按会话聚合温和展示，拒绝狼来了式刷屏误报）
-- **隔夜/重启/切模型导致 KV Cache 失效后的 `>64K` 冷加载与最佳 `/compact` 时机**
-- **无公告静默后端切流变体（如 UI 显示 `XHigh`，实际路由至 `gemini-4-neon-s`）**
-- **`"pro"` 语义档位别名静默映射至 `Helium` 及子代理 / Swarm / Workflow 级联降级**
-- **模型退化期典型的“未读文件直接盲改（`Blind Edit`）”行为激增**
-- **免编译自定义监控 Case 工坊（UI 或 `rules.d/*.json`）+ 一键回测本地近 30 天历史数据**
 
 ---
 
-## 一键安装（无需本地安装 Go 环境）
+## 一、这个插件解决什么问题？
 
-### 方式一：一行命令预编译安装（推荐）
+在日常使用 AI 写代码时，最让人头疼的往往不是报错，而是**“黑盒退化”**——有时候你明显感觉模型突然变慢、变笨、不看上下文就乱改代码，却分不清是自己提示词没写好，还是底层状态出了问题。
 
+<p align="center">
+  <img src="./assets/concept-xray.jpg" alt="从黑盒盲猜到实时推理与路由透视" width="92%" />
+</p>
+
+**Model Watchdog** 直接只读解析客户端本地的会话遥测记录（`gen_metadata` 与 `transcript.jsonl`），把原本看不见的底层运行状态变成直观面板，并针对每一类问题提供**可选的客户端自救开关**：
+
+| 你在日常使用中遇到的现象 | 背后的真实原因 | Model Watchdog 怎么帮你解决 |
+| :--- | :--- | :--- |
+| **隔了一晚或重启后接着聊长对话，突然又慢又笨** | 服务端 KV 缓存已过期，重新冷加载 `>64K` 历史上下文极易引发高延迟与思考预算被压缩 | 自动标出**缓存已冷的长对话**，一键复制 `/compact`；开启保护后可在发消息前先暂停提醒一次（5 分钟内重发自动放行） |
+| **工具调用表面没报错，代码却不经思考越改越乱** | `High` / `XHigh` 推理模型偶发 `think_tok == 0`（思考归零），或根本没读文件就直接调 `edit_file` 盲改 | 实时追踪**思考 Token 占比**（智能排除 `Medium` 与只读子代理的正常直出）；开启保护后遇到零思考或未读改大文件时自动暂停确认 |
+| **主对话选了旗舰模型，派出的子代理却明显变弱** | 子代理或工作流传入 `"pro"` 别名时，被服务端静默分配到了轻量模型 `Helium` | 每小时自动探测 `"pro"` 真实去向；开启保护后自动将子代理 `"pro"` 参数修正为继承当前主会话模型（上游修复后自动停用） |
+| **界面选的是 `XHigh`，怀疑实际跑在了缩水模型上** | 客户端界面只显示所选标签，未展示底层实际接单的 `model_str` | 实时核对**界面所选模型 vs 实际执行引擎**，一旦出现跨家族偏移或 `-s` / `-lite` 等未公告变体立即标记 |
+
+---
+
+## 二、30 秒上手教程（实机动态演示）
+
+<p align="center">
+  <img src="./assets/demo-zh.gif" alt="Model Watchdog 5 步使用演示" width="96%" />
+</p>
+
+### 第 1 步：一行命令安装（无需本地安装 Go 环境）
+
+**macOS & Linux：**
 ```bash
-# macOS & Linux
 curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.sh | bash
 ```
 
+**Windows PowerShell：**
 ```powershell
-# Windows PowerShell
 irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.ps1 | iex
 ```
 
-安装脚本会自动识别系统与架构（`darwin/linux/windows` × `amd64/arm64`）、校验 `SHA256SUMS`、清除系统安全隔离标记（macOS `com.apple.quarantine` / Windows `Unblock-File`）、安全无缝热替换运行中二进制，部署至 `~/.gemini/config/plugins/model-watchdog` 并执行健康自检。
+*(也支持通过 Antigravity CLI 直接安装：`agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
 
-### 方式二：通过 Antigravity CLI 直接从 GitHub 安装（`agy plugin`）
+### 第 2 步：在客户端打开面板（自动匹配中英文界面）
 
-```bash
-agy plugin install https://github.com/threadshare/antigravity-model-watchdog
-```
+安装完成后无需复杂配置，在 Google Antigravity 客户端中有两个入口可直接打开 **Model Watchdog**：
+- **左侧全局导航栏**：点击 **Model Watchdog** 查看全局多会话健康大盘；
+- **聊天右侧分栏（推荐）**：点击聊天窗口右上角分栏 **`+` 按钮 → Model Watchdog**，边写代码边查看当前会话缓存状态，还支持一键将某条异常会话的体检摘要附加到下一条消息中。
+- **多语言自动同步**：面板通过 MCP Apps 标准接口（`hostContext.locale`）自动读取客户端当前语言（中文或英文），并同步至对话内提醒文案；也可在面板右上角手动固定为 `简体中文` 或 `English`。
 
-当通过 `agy plugin install` 或官方插件市场只读目录安装时，`scripts/run-watchdog.sh` / `scripts/run-watchdog.ps1` 会在首次 MCP 启动时自动下载校验对应平台的 Release 二进制并缓存至可写的 `${PLUGIN_DATA}/bin/`（离线且装有 Go 时自动回退本地编译）。
+### 第 3 步：默认安心观察，有需要再开「主动保护」
 
-### 方式三：从源码编译安装（需本地 Go 1.24+）
-
-```bash
-# macOS / Linux
-rm -rf /tmp/ag-model-watchdog && \
-  git clone https://github.com/threadshare/antigravity-model-watchdog.git /tmp/ag-model-watchdog && \
-  bash /tmp/ag-model-watchdog/install.sh --from-source
-```
-
-```powershell
-# Windows PowerShell
-if (Test-Path "$env:TEMP\ag-model-watchdog") { Remove-Item -Recurse -Force "$env:TEMP\ag-model-watchdog" }
-git clone https://github.com/threadshare/antigravity-model-watchdog.git "$env:TEMP\ag-model-watchdog"
-if ($LASTEXITCODE -eq 0) { & "$env:TEMP\ag-model-watchdog\install.ps1" -FromSource }
-```
+- **默认状态（`仅监控`）**：全部 5 项内置规则默认均为**零参数改写、零阻断**模式，你可以放心当作纯粹的“模型健康体检仪”使用。
+- **开启保护（`主动保护`）**：当你希望客户端自动帮你拦截子代理降级、未读改大文件或冷启动长会话时，在面板第一页把对应规则切到 **`主动保护`** 即可立即生效。
+- **自定义规则与 30 天回测**：遇到新的疑似降智特征，可以在面板底部直接设置指标阈值（如 `思考占比 < 15%` 或 `后端模型 ID 包含 -s`），点击 **`回测近 30 天`** 立即查看本机历史命中样本，确认靠谱后再保存启用。
 
 ---
 
-## 一、产品设计：默认仅监控（0 篡改），确认开启才主动守护
-
-所有模块开箱默认处于 **`👁 仅监控 (Monitor)`** 模式——只做本地只读取证与温和提示，**绝不静默改写你的工具参数或打断发送**。对于有明确客户端治理手段的风险，你可以在 **Model Watchdog** 面板（**左侧全局导航栏** 或 **聊天右侧分栏 `+` 菜单**）一键切至 **`🛡 主动守护 (Protect)`**：
+## 三、五大内置规则与四层缓存设计
 
 <p align="center">
-  <img src="./assets/architecture-and-tiers.svg" alt="默认监控与主动守护模式及四层缓存架构" width="100%"/>
+  <img src="./assets/architecture-zh.svg" alt="产品模式与四层冷热缓存架构" width="96%" />
 </p>
 
-| 模块 | 捕获什么问题 | 默认：`👁 仅监控` | 开启后：`🛡 主动守护` |
-| :--- | :--- | :--- | :--- |
-| **1. Pro 档位防降级** | `"pro"` 别名静默映射至 `Helium` 及向子代理/Swarm/Workflow 级联传染 | 仅记录事件并温和提醒，不改写任何调用参数 | 自动将 `invoke_subagent(pro)` 无感修正为 `inherit`、`swarm(pro)` 修正为父旗舰显示名；**上游修复后自动休眠直通**（7 天连续正常后仅弹一次退役提示，忽略不再打扰，回归自动唤醒） |
-| **2. 冷长上下文 & `/compact` 治理** | 隔夜/重启/切模型导致服务端缓存失效后的 `>64K` 冷加载（高延迟 + 思考压缩高发区） | 发球前温和提示缓存已冷，且实测思考下滑时在回复底部弹 `/compact` 建议卡 | **发球前冷启动软熔断**：向已变冷超长会话发消息前先软暂停提醒一次 `/compact`（**若不想压缩，5 分钟内直接再发一次自动直通放行**，绝不卡死） |
-| **3. 分级零思考失智保护** | 推理模型 `think_tok == 0` 锁死（表面仍输出合法 Tool JSON，实则不思考瞎改代码） | **智能分级**：`High`/`XHigh` 编码会话当场告警；`Medium` 动态档位或只读 `research` 子代理按会话折叠为温和观察（0 误报轰炸） | **多步工具循环自动踩刹车** *(仅针对 `High`/`XHigh` 强推理档位)*：一旦测到 `think_tok == 0`，当场终止本轮后续连续工具调用，防止改烂代码 |
-| **4. 未读先改（盲改）防护** | 同一会话未读取已有文件（`>2.5 KB`，含 `read_file`/`view_file`/`view_code_item`/`view_file_outline`）就直接调用 `edit_file` | 静默统计各模型盲改率 | 对未读过的大文件直接修改时转为请求确认 (`decision: "ask"`)，取消确认不会误标为已读 |
-| **5. 静默后端切流揭秘** | UI 显示名称与底层 `gen_metadata.model_str` 不一致（如 `neon-s` 缩水变体） | 对话内揭秘并在路由审计表高亮 | *(纯服务端路由行为，支持在「会话健康诊断」页一键附带诊断摘要至对话)* |
+| 规则名称 | 默认：`仅监控` | 开启后：`主动保护` |
+| :--- | :--- | :--- |
+| **Pro 别名路由保护** | 记录降级调用并提示，不修改工具参数 | 自动将 `invoke_subagent(pro)` 改写为 `inherit`、`swarm(pro)` 改写为父模型显示名；上游连续正常后自动转入待机 |
+| **长对话冷缓存提醒** | 缓存失效且思考率下滑时，在回复底部提示 `/compact` | 向已变冷超长对话发送消息前先暂停提醒一次 `/compact`（**5 分钟内重发自动放行**，绝不卡死） |
+| **深度推理零思考保护** | `High` / `XHigh` 出现零思考回复时对话内提示；`Medium` 与只读 `research` 子代理仅静默记录 | `High` / `XHigh` 在连续工具调用中出现零思考时自动暂停后续操作，防止盲目改坏多个文件 |
+| **大文件未读修改确认** | 后台统计各模型未读直改频率，不打断操作 | 修改当前会话未读取过的大文件（`> 2.5 KB`）前转为请求用户确认 (`decision: "ask"`) |
+| **后端模型一致性审计** | 比对界面所选模型与实际 `model_str`，在对话与路由表中标记偏移变体 | *(服务端内部路由不支持客户端强行改写，提供一键附加诊断能力)* |
 
-### 零上下文污染与 `<1 KiB` 轻量协议设计
-
-- **告警卡片 0 模型 Token 消耗**：Hook 输出 `systemMessage: ""` 配合 `metadata.user_markdown`，只在前端向你渲染原生提示卡，完全不进入大模型的上下文窗口。
-- **`<1 KiB` 极简轨迹载荷 + 内部接口完全隐藏**：`open_watchdog` 仅返回 `<1 KiB` 的 `lazyLoad` 轻量信封（远低于 Antigravity `1 MiB` 轨迹上限），面板数据拉取、配置保存、规则增删、30 天回测等 6 个内部接口均声明 `_meta.ui.visibility: ["app"]`，对大模型完全隐藏。
+> **零上下文 Token 污染**：对话内的提醒卡片采用 Antigravity 原生 `metadata.user_markdown`（配合空 `systemMessage`）渲染，**只展示给你看，完全不消耗大模型的上下文窗口 Token**；面板内部使用的 6 个数据与配置接口均声明 `visibility: ["app"]`，对大模型完全隐藏。
 
 ---
 
-## 二、四层冷热缓存分级（哪些事绝不每次重复做）
+## 四、为什么不会卡顿，也不会泄露后台进程？
 
-| 层级 | 触发频率 | 实际执行内容 | 缓存与水位机制 | 实测耗时 |
-| :--- | :--- | :--- | :--- | :--- |
-| **L0 热路径短路** | 每次 Hook 触发 | `PreInvocation` 在 `invocationNum > 0`（轮内工具循环）纯内存直接跳过；`PostInvocation` 比对 `.db` + `.db-wal` 签名，只增量查询 `WHERE idx > last_idx`（首次挂载自动快进历史旧轮次） | 会话游标 + 并发安全独立标记文件 | **~2.5 ms** |
-| **L1 增量归档与探测** | 打开/刷新面板 | 已结束的历史 `.db` **一生只解析一次**永久归档；刷新仅解析 WAL 变动的活跃库；档位路由探测缓存 **1 小时 TTL** | `$PLUGIN_DATA/rollup_cache.json` + `probe_cache.json` | **~40 ms** *(220+ 库)* |
-| **L2 基线与协议自检** | **24 小时 TTL** | 14 天各模型 `think/out`、P50/P90 TTFT 基线 + Protobuf `think_tok + vis_tok == out_tok` 协议不变量校验 | `$PLUGIN_DATA/baselines_cache.json` | 热路径 **0 ms** |
-| **L3 按需历史回测** | 点击回测按钮 | 直接在 L1 归档索引上毫秒级回放过去 30 天全部请求 | 内存切片快速扫描 | 平时 **0 开销** |
+许多本地监控类插件容易因为每次触发 Hook 都全量扫库或拉起外部脚本而在后台残留大量孤儿进程。Model Watchdog 在工程上做了两套硬约束：
 
----
-
-## 三、四重防进程泄露架构（Zero Process Leak）
+1. **四层冷热缓存（拒绝重复计算）**：
+   - **L0 热路径短路（`~2.5 ms`）**：同一轮内的连续工具调用纯内存直接跳过；每轮结束仅按水位读取最新一行 `WHERE idx > last_idx`。
+   - **L1 增量会话归档（`~45 ms` 扫完 240+ 会话库）**：已结束的历史 `.db` 只解析一次永久缓存，刷新面板仅增量读取有新写入的活跃库；档位路由探测结果缓存 **1 小时**。
+   - **L2 滚动基线缓存（24 小时 TTL）**：14 天模型基线与 Protobuf 协议自检每天仅更新一次。
+   - **L3 按需回测（平时 0 开销）**：点击回测按钮时直接在内存归档切片上毫秒级回放。
 
 <p align="center">
-  <img src="./assets/anti-leak-lifecycle.svg" alt="常见插件进程泄露原因与 Watchdog 四重防泄露架构" width="100%"/>
+  <img src="./assets/anti-leak-zh.svg" alt="常见插件进程泄露根源与 Model Watchdog 四重防护" width="96%" />
 </p>
 
-1. **零外部子进程（AST 静态强制校验）**：SQLite 读取全部通过纯 Go `modernc.org/sqlite`（`CGO_ENABLED=0` + RFC 8089 只读 `file:` URI `?mode=ro&_pragma=query_only(1)`）在进程内完成，Protobuf 采用 Google 官方 `protowire` 解析。单测 `TestZeroExecImportsInProductionCode` 通过 Go AST 扫描所有生产代码，严禁导入 `"os/exec"`。
-2. **非 EOF 流式读取 Stdin + `3.5s` 互斥硬超时**：Hook 使用 `json.NewDecoder` 读到根 JSON 右花括号 `}` 立即返回，**不等待管道 `EOF`**（彻底杜绝 Windows `cmd.exe` 或 Unix 句柄继承导致 `io.ReadAll` 永久挂起残留孤儿进程），并配 `3.5s` 互斥锁保护的硬超时放行退出（`PreToolUse` 输出 `{"decision":"allow"}`，其余输出 `{}`）。
-3. **`exec` 原地替换与官方市场规范启动器**：Unix `hooks.json` 与 `mcp_config.json` 调用 `scripts/run-watchdog.sh`（符合市场打包保留 `scripts/` `0755` 权限与参数变量展开规范），脚本首行即通过 `exec` (`execve`) 将 `/bin/sh` 原地替换为静态二进制（单 PID、零残留包装进程）。
-4. **跨平台内核级父进程孤儿看门狗**：MCP 服务在 `os.Stdin` `EOF`、`os.Stdout` 断管、Unix `SIGTERM/SIGINT/SIGHUP` + **每 3 秒 `ppid` 巡检**、以及 **Windows `OpenProcess` + `GetProcessTimes` + `WaitForSingleObject` 内核句柄监听**下毫秒级自毁退出。
+2. **四重零进程泄露保障（单测强制校验）**：
+   - 纯 Go 进程内只读 `modernc.org/sqlite`（`CGO_ENABLED=0`），单测通过 Go AST 静态扫描严禁生产代码引入 `os/exec`；
+   - Hook 采用非 EOF 流式 JSON 解码（读完根对象 `}` 立即退出，不死等管道关闭）+ `3.5s` 互斥硬超时自动放行退出；
+   - 启动器使用 POSIX `exec` 原地替换进程（0 包装壳残留），配合 `Stdin EOF` 与 Unix / Windows 内核级父进程退出监听。
 
 ---
 
-## 四、代码目录结构与新 Case 扩展方式（扁平、好改、不过度设计）
+## 五、目录结构与扩展新规则（单文件即插即用）
+
+代码保持扁平清晰的单包结构，后续新增一条带主动修复能力的规则只需新建一个 `cmd/watchdog/case_<name>.go` 并注册一行，**配置持久化、CLI 状态和前端 UI 卡片会自动生成，无需修改前端代码**：
 
 ```text
 antigravity-model-watchdog/
-├── plugin.json                  # 通过官方 Schema 与 agy validate --strict 校验的插件清单
-├── hooks.json / mcp_config.json # 生命周期钩子与 MCP App 界面服务声明
-├── scripts/
-│   ├── run-watchdog.sh          # POSIX 0755 原地 exec 启动器 + PLUGIN_DATA 自动引导缓存
-│   └── run-watchdog.ps1         # Windows PowerShell 启动器 + 无锁热更新引导
-├── rules.d/                     # 免编译声明式 *.json 规则目录（动态热加载、不污染主配置）
-├── ui/src/main.ts               # 双语 @modelcontextprotocol/ext-apps 面板前端源码
+├── plugin.json                  # 官方 Schema 校验清单（通过 agy plugin validate --strict）
+├── hooks.json / mcp_config.json # 生命周期钩子与 MCP App 面板服务配置
+├── scripts/                     # POSIX exec 原地启动器与 Windows 无锁热更新启动器
+├── rules.d/                     # 免编译声明式 *.json 自定义规则目录（热加载）
+├── ui/                          # 双语无 Emoji 矢量图标前端源码 (@modelcontextprotocol/ext-apps)
 └── cmd/watchdog/
-    ├── main.go                  # CLI 与 Hook 入口（非 EOF 流式 JSON + 3.5s 互斥硬超时）
-    ├── mcp.go                   # 并发 16 MiB 限流防泄露 stdio MCP App 服务
-    ├── parent_watch_unix.go     # Unix 信号与 3 秒 Getppid() 孤儿进程看门狗
-    ├── parent_watch_windows.go  # Windows 内核 WaitForSingleObject + PID 复用校验看门狗
-    ├── dashboard.go             # 元数据驱动面板快照（遍历 BuiltinCases 动态输出卡片）
-    ├── store_sqlite.go          # modernc.org/sqlite 进程内只读查询 + 官方 protowire 解码
-    ├── store_state.go           # 动态键值配置 (modes/params)、L0 原子标记、L1 归档、L2 基线
-    ├── case_registry.go         # 简洁 CaseDef 注册表契约 + BuiltinCases 清单 + 30天回测器
-    ├── case_pro_routing.go      # Case 1: Pro 别名静默路由 Helium 与子代理级联防降级
-    ├── case_cold_compact.go     # Case 2: >64K 冷上下文检测与 /compact 发球前软熔断（重发直通）
-    ├── case_zero_thinking.go    # Case 3: 分级零思考保护（High/XHigh 硬故障刹车 vs Medium/子代理温和观察）
-    ├── case_blind_edit.go       # Case 4: 未读先改（盲改文件）追踪与二次确认保护
-    └── case_backend_variant.go  # Case 5: 静默后端变体揭秘（如 neon-s / 跨家族偏移）
+    ├── main.go / mcp.go         # CLI、流式 Hook 入口与防泄露 stdio MCP 服务
+    ├── parent_watch_*.go        # Unix / Windows 跨平台父进程退出看门狗
+    ├── store_sqlite.go          # 纯 Go 进程内只读 SQLite + 官方 protowire 解码
+    ├── store_state.go           # 多语言配置、L0 原子标记、L1 增量归档与 L2 基线缓存
+    ├── case_registry.go         # CaseDef 轻量注册表 + 30 天历史回测引擎
+    └── case_*.go                # 5 大独立内置规则实现（各自独立成单文件）
 ```
 
-后续补充新 Case 有两条顺手的路径：
-1. **纯指标型新特征（免编译）**：直接在面板「自定义监控 Case 工坊」点选（或往 `rules.d/` 放一个 JSON），一键回测近 30 天本地命中率后立即启用。
-2. **带主动修复/拦截动作的新 Case（单文件扩展，免改前端）**：只需新建 `cmd/watchdog/case_<name>.go` 填一个 `CaseDef`（按需实现 `OnPreInvoke` / `OnTurnMetric` / `OnPreTool` 中任意一个），往 `case_registry.go` 的 `BuiltinCases` 加一行——**配置读写、CLI 状态、7 天统计、以及 GUI 界面上的三态开关卡片和参数下拉框全部自动生成，连前端 TypeScript 都不用碰**。
-
----
-
-## 五、命令行用法与官方市场合规自检（CLI）
+### 命令行与源码编译参考
 
 ```bash
-# macOS / Linux 命令行查询与 30 天历史回测
+# 命令行查看实时健康状态、强制刷新路由探测、或回测自定义阈值
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog status
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog probe --force
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog backtest \
-  --metric=think_ratio_pct --op="<" --threshold=15 --min-out=80 --model=neon --days=30
+  --metric=think_ratio_pct --op="<" --threshold=15 --min-out=120 --model=neon --days=30
 
-# Google Antigravity 官方插件市场严格标准检测（0 Error, 0 Warning）
+# 从源码编译安装（需本地 Go 1.24+）
+git clone https://github.com/threadshare/antigravity-model-watchdog.git
+cd antigravity-model-watchdog && bash ./install.sh --from-source
+
+# 官方插件市场严格标准校验（0 Error, 0 Warning）
 agy plugin validate --strict .
-```
-
-```powershell
-# Windows PowerShell 命令行查询与回测
-& "$HOME\.gemini\config\plugins\model-watchdog\bin\watchdog.exe" status
-& "$HOME\.gemini\config\plugins\model-watchdog\bin\watchdog.exe" backtest --metric=model_str --op=contains --pattern=-s --days=30
 ```
 
 ---

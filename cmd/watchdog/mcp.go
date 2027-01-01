@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -372,17 +373,26 @@ func dispatchMCPTool(name string, rawArgs json.RawMessage) (any, *jsonRPCError) 
 
 	case "app_get_dashboard":
 		var args struct {
-			ForceRefresh bool `json:"forceRefresh"`
+			ForceRefresh bool   `json:"forceRefresh"`
+			HostLocale   string `json:"hostLocale"`
 		}
 		if len(rawArgs) > 0 {
 			_ = json.Unmarshal(rawArgs, &args)
+		}
+		if hl := strings.TrimSpace(args.HostLocale); hl != "" {
+			cfg := LoadConfig()
+			if cfg.HostLocale != hl {
+				cfg.HostLocale = hl
+				SaveConfig(cfg)
+			}
 		}
 		snap := BuildDashboardSnapshot(args.ForceRefresh)
 		return makeToolResult("OK", snap), nil
 
 	case "app_update_config":
 		var args struct {
-			SetMode *struct {
+			SetLocale string `json:"setLocale"`
+			SetMode   *struct {
 				CaseID string     `json:"caseId"`
 				Mode   ModuleMode `json:"mode"`
 			} `json:"setMode"`
@@ -398,6 +408,9 @@ func dispatchMCPTool(name string, rawArgs json.RawMessage) (any, *jsonRPCError) 
 		cfg := LoadConfig()
 		if args.Config != nil {
 			cfg = *args.Config
+		}
+		if args.SetLocale != "" {
+			cfg.Locale = args.SetLocale
 		}
 		if args.SetMode != nil && args.SetMode.CaseID != "" {
 			cfg.SetMode(args.SetMode.CaseID, args.SetMode.Mode)

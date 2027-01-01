@@ -10,11 +10,11 @@ import (
 
 var CaseBlindEdit = CaseDef{
 	ID:           "blind_edit",
-	Title:        "未读先改（盲改文件）防护",
-	Subtitle:     "模型退化期典型症状：在同一会话中尚未读取已有文件就直接调用 edit_file 修改",
+	Title:        "大文件未读修改确认",
+	Subtitle:     "捕获模型在当前会话未读取文件内容就直接修改较大文件（> 2.5 KB）的行为",
 	AllowProtect: true,
-	MonitorDesc:  "静默记录盲改行为以便在面板观察退化率，完全不弹窗。",
-	ProtectDesc:  "当模型对本会话未读过的较大文件（>2.5KB）直接执行修改时，自动转为请求你确认 (ask)。",
+	MonitorDesc:  "后台统计各模型未读直改频率，不打断正常操作。",
+	ProtectDesc:  "修改未读大文件前转为请求用户确认（ask），避免误改原有代码。",
 	OnPreTool:    blindEditOnPreTool,
 }
 
@@ -76,15 +76,18 @@ func blindEditOnPreTool(ctx *CaseContext, p HookPayload, mode ModuleMode) *ToolE
 			ConversationID: p.ConversationID,
 			ModelLabel:     ctx.Session.LastModelLabel,
 			ModelStr:       ctx.Session.LastModelStr,
-			Summary:        fmt.Sprintf("未读先改文件：%s (%d KB)", filepath.Base(fp), info.Size()/1024),
+			Summary:        fmt.Sprintf("未读直接修改文件：%s (%d KB)", filepath.Base(fp), info.Size()/1024),
+			SummaryEn:      fmt.Sprintf("Edited unread file: %s (%d KB)", filepath.Base(fp), info.Size()/1024),
 			Detail:         fp,
 		})
 		if mode == ModeProtect {
-			// Do NOT call MarkFileSeen here so that if the user clicks Reject/Deny and a degraded
-			// model immediately retries edit_file without reading first, it gets caught again!
 			return &ToolEffect{
 				Decision: "ask",
-				Reason:   fmt.Sprintf("Model Watchdog 盲改保护：模型在本会话中尚未读取 %s (%d KB) 就直接尝试修改。确认放行，或拒绝让模型先 read_file。", filepath.Base(fp), info.Size()/1024),
+				Reason: tr(
+					ctx.Config,
+					fmt.Sprintf("Model Watchdog：模型在当前会话尚未读取 %s (%d KB) 就直接执行修改。确认放行，或拒绝以要求模型先读取该文件。", filepath.Base(fp), info.Size()/1024),
+					fmt.Sprintf("Model Watchdog: The model is attempting to edit %s (%d KB) without reading it in this session. Approve to allow, or deny so the model reads the file first.", filepath.Base(fp), info.Size()/1024),
+				),
 			}
 		}
 		// In Monitor mode, deduplicate event logging to once per file per session

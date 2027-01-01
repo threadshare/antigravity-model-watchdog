@@ -5,7 +5,7 @@
 #   MCP startup atomically bootstraps a SHA-256-verified release binary into writable PLUGIN_DATA/bin/.
 set -eu
 
-VERSION="1.2.0"
+VERSION="1.2.1"
 REPO="threadshare/antigravity-model-watchdog"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOT_DIR="${PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"

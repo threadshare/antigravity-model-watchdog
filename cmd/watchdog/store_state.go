@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var watchdogVersion = "1.2.0"
+var watchdogVersion = "1.2.1"
 
 const (
 	defaultProbeTTLSec    = int64(3600)      // L1: 1h tier-alias probe cache
@@ -36,6 +36,8 @@ const (
 
 type WatchdogConfig struct {
 	UpdatedAt        int64                 `json:"updatedAt"`
+	Locale           string                `json:"locale,omitempty"`     // "auto" (default) | "zh" | "en"
+	HostLocale       string                `json:"hostLocale,omitempty"` // BCP-47 locale reported by Antigravity hostContext.locale
 	Modes            map[string]ModuleMode `json:"modes"`
 	Params           map[string]int64      `json:"params"`
 	CustomRules      []CustomRule          `json:"customRules"`
@@ -77,6 +79,43 @@ func (c *WatchdogConfig) SetParamInt(key string, val int64) {
 		c.Params = make(map[string]int64)
 	}
 	c.Params[key] = val
+}
+
+// EffectiveLang resolves the active language ("zh" or "en") using:
+// 1. User's explicit UI override ("zh" | "en"),
+// 2. Antigravity software's live hostContext.locale synced to HostLocale,
+// 3. Process environment locale fallback (ANTIGRAVITY_LOCALE / LC_ALL / LC_MESSAGES / LANG).
+func (c WatchdogConfig) EffectiveLang() string {
+	switch strings.ToLower(strings.TrimSpace(c.Locale)) {
+	case "zh", "zh-cn", "zh-tw", "zh-hk":
+		return "zh"
+	case "en", "en-us", "en-gb":
+		return "en"
+	}
+	if hl := strings.ToLower(strings.TrimSpace(c.HostLocale)); hl != "" {
+		if strings.HasPrefix(hl, "zh") {
+			return "zh"
+		}
+		return "en"
+	}
+	for _, envKey := range []string{"ANTIGRAVITY_LOCALE", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		if v := strings.ToLower(strings.TrimSpace(os.Getenv(envKey))); v != "" {
+			if strings.Contains(v, "zh") {
+				return "zh"
+			}
+			if strings.HasPrefix(v, "en") {
+				return "en"
+			}
+		}
+	}
+	return "en"
+}
+
+func tr(c WatchdogConfig, zh, en string) string {
+	if c.EffectiveLang() == "zh" {
+		return zh
+	}
+	return en
 }
 
 type CustomRule struct {
@@ -173,6 +212,12 @@ func sanitizeConfig(c WatchdogConfig) WatchdogConfig {
 	}
 	if c.CustomRules == nil {
 		c.CustomRules = []CustomRule{}
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Locale)) {
+	case "zh", "en":
+		c.Locale = strings.ToLower(strings.TrimSpace(c.Locale))
+	default:
+		c.Locale = "auto"
 	}
 	return c
 }
@@ -969,6 +1014,7 @@ type WatchdogEvent struct {
 	ModelLabel     string  `json:"modelLabel,omitempty"`
 	ModelStr       string  `json:"modelStr,omitempty"`
 	Summary        string  `json:"summary"`
+	SummaryEn      string  `json:"summaryEn,omitempty"`
 	Detail         string  `json:"detail,omitempty"`
 	MetricValue    float64 `json:"metricValue,omitempty"`
 }

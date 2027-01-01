@@ -2,9 +2,9 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "model-watchdog",
   "displayName": "Model Watchdog",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Native Go model telemetry & opt-in active guard: monitors thinking token vitality, >64K cold context, backend variants, blind edits, and Pro routing.",
-  "logo": "assets/logo.svg",
+  "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Open the Model Watchdog dashboard to inspect recent thinking health and backend routing",
     "Check whether any of my recent conversations have cold context (>64K) and need /compact",

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300">
+  <defs>
+    <linearGradient id="wd_leak_zh_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="296" rx="14" fill="url(#wd_leak_zh_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- 左栏：常见插件进程泄露原因 -->
+  <rect x="24" y="24" width="446" height="252" rx="10" fill="#181219" stroke="#7F1D1D" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#FCA5A5" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">常见插件泄露后台进程的 4 个根源</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, sans-serif" font-size="11.5">
+    <rect x="44" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="60" y="97" text-anchor="middle" fill="#F87171" font-weight="700">×</text>
+    <text x="76" y="97" fill="#E2E8F0">等待 Stdin 管道 EOF 导致句柄未关时永久挂起</text>
+
+    <rect x="44" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="60" y="147" text-anchor="middle" fill="#F87171" font-weight="700">×</text>
+    <text x="76" y="147" fill="#E2E8F0">外部拉起 sqlite3 / python 子进程超时后残留</text>
+
+    <rect x="44" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="60" y="197" text-anchor="middle" fill="#F87171" font-weight="700">×</text>
+    <text x="76" y="197" fill="#E2E8F0">多层包装脚本在客户端重载或异常退出后变孤儿</text>
+
+    <rect x="44" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#7F1D1D"/>
+    <text x="60" y="245" text-anchor="middle" fill="#F87171" font-weight="700">×</text>
+    <text x="76" y="245" fill="#E2E8F0">并发工具调用同时读写单一状态文件造成竞争损坏</text>
+  </g>
+
+  <!-- 右栏：Model Watchdog 四重防泄露机制 -->
+  <rect x="490" y="24" width="446" height="252" rx="10" fill="#0F1D1A" stroke="#14532D" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#86EFAC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15.5" font-weight="700">Model Watchdog 四重零进程泄露保障</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, sans-serif" font-size="11.5">
+    <rect x="510" y="72" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="528" y="97" text-anchor="middle" fill="#4ADE80" font-weight="700">✓</text>
+    <text x="546" y="97" fill="#E2E8F0">非 EOF 流式 JSON 解码 + 3.5s 互斥硬超时自退出</text>
+
+    <rect x="510" y="122" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="528" y="147" text-anchor="middle" fill="#4ADE80" font-weight="700">✓</text>
+    <text x="546" y="147" fill="#E2E8F0">纯 Go 进程内只读 SQLite（AST 单测禁止 os/exec）</text>
+
+    <rect x="510" y="172" width="406" height="42" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="528" y="197" text-anchor="middle" fill="#4ADE80" font-weight="700">✓</text>
+    <text x="546" y="197" fill="#E2E8F0">exec 原地替换 + Stdin EOF + 跨平台内核级父进程监听</text>
+
+    <rect x="510" y="222" width="406" height="38" rx="7" fill="#0F172A" stroke="#166534"/>
+    <text x="528" y="245" text-anchor="middle" fill="#4ADE80" font-weight="700">✓</text>
+    <text x="546" y="245" fill="#E2E8F0">独立原子标记文件 + Windows 文件锁安全热更新</text>
+  </g>
+</svg>

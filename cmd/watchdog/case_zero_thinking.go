@@ -7,11 +7,11 @@ import (
 
 var CaseZeroThinking = CaseDef{
 	ID:           "zero_thinking",
-	Title:        "零思考失智保护 (think_tok == 0)",
-	Subtitle:     "分级识别 High/XHigh 强制深度推理档位的思考预算锁死归零，同时对 Medium 动态档与只读 research 子代理做温和观察不误报红灯",
+	Title:        "深度推理零思考保护",
+	Subtitle:     "识别 High / XHigh 推理模型的思考 Token 异常归零，区分 Medium 与只读子代理的正常直出",
 	AllowProtect: true,
-	MonitorDesc:  "High/XHigh 主会话出现 think_tok == 0 时立即亮黄牌告警；Medium 动态档或只读 research 子代理仅做静默观察记录。",
-	ProtectDesc:  "High/XHigh 主会话在连续工具调用首步一旦测到 think_tok == 0，当场自动踩刹车中止后续连续改文件（不影响 Medium / 只读子代理）。",
+	MonitorDesc:  "High / XHigh 会话出现零思考回复时在对话内提示；Medium 与只读子代理仅作静默记录。",
+	ProtectDesc:  "High / XHigh 会话在连续工具调用中出现零思考时自动暂停后续操作，防止盲目修改代码。",
 	OnTurnMetric: zeroThinkingOnTurnMetric,
 }
 
@@ -69,40 +69,43 @@ func zeroThinkingOnTurnMetric(ctx *CaseContext, p HookPayload, m GenTurnMetric, 
 			ConversationID: p.ConversationID,
 			ModelLabel:     m.ModelLabel,
 			ModelStr:       m.ModelStr,
-			Summary:        fmt.Sprintf("捕获 High/XHigh 0 思考故障：输出 %d Tokens 但 think_tok == 0（冷输入 %dK）", m.OutTok, m.UncachedIn/1000),
+			Summary:        fmt.Sprintf("深度推理零思考：输出 %d Tokens 但 think_tok == 0（未缓存 %dK）", m.OutTok, m.UncachedIn/1000),
+			SummaryEn:      fmt.Sprintf("High-tier zero thinking: %d output tokens with think_tok == 0 (%dK uncached)", m.OutTok, m.UncachedIn/1000),
 		})
 		if mode == ModeProtect {
 			return &HookEffect{
 				Terminate: true,
 				AgentNote: "[model-watchdog] Execution paused because the previous model step emitted 0 thinking tokens on a High/XHigh tier. Wait for the user to run /compact or confirm how to proceed.",
-				UserMarkdown: fmt.Sprintf(
-					"> [!CAUTION]\n> **🛑 Model Watchdog 零思考自动刹车：** 检测到 `%s` (`%s`) 本步输出 **%d Tokens** 但 **`think_tok == 0`**（未缓存输入 %dK）。已自动暂停后续连续工具调用以防盲改代码，请立即执行 `/compact` 恢复思考后再继续。",
-					m.ModelLabel, m.ModelStr, m.OutTok, m.UncachedIn/1000,
+				UserMarkdown: tr(
+					ctx.Config,
+					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog 零思考保护：** 检测到 `%s` (`%s`) 本步输出 **%d Tokens** 但思考 Token 为 **0**（未缓存输入 %dK）。已暂停后续连续工具调用，建议执行 `/compact` 后继续。", m.ModelLabel, m.ModelStr, m.OutTok, m.UncachedIn/1000),
+					fmt.Sprintf("> [!CAUTION]\n> **Model Watchdog Zero-Thinking Guard:** `%s` (`%s`) emitted **%d output tokens** with **0 thinking tokens** (%dK uncached input). Multi-step tool execution was paused; run `/compact` before continuing.", m.ModelLabel, m.ModelStr, m.OutTok, m.UncachedIn/1000),
 				),
 			}
 		}
 		if GetCooldownUnix(p.ConversationID, "zero_think") == 0 {
 			SetCooldownUnix(p.ConversationID, "zero_think", ctx.NowUnix)
 			return &HookEffect{
-				UserMarkdown: fmt.Sprintf(
-					"> [!WARNING]\n> **Model Watchdog（仅监控）：** 检测到 `%s` 本步 **`think_tok == 0`**（输出 %d Tokens，冷输入 %dK）。模型可能处于思考预算锁死状态，建议立即执行 `/compact`（可在 Watchdog 面板开启「零思考自动刹车」）。",
-					m.ModelLabel, m.OutTok, m.UncachedIn/1000,
+				UserMarkdown: tr(
+					ctx.Config,
+					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog：** 检测到 `%s` 本步思考 Token 为 **0**（输出 %d Tokens，未缓存输入 %dK），建议执行 `/compact` 恢复推理状态。", m.ModelLabel, m.OutTok, m.UncachedIn/1000),
+					fmt.Sprintf("> [!WARNING]\n> **Model Watchdog:** `%s` emitted **0 thinking tokens** on this turn (%d output tokens, %dK uncached input). Consider running `/compact` to restore reasoning.", m.ModelLabel, m.OutTok, m.UncachedIn/1000),
 				),
 			}
 		}
 
 	case "adaptive":
-		// Mild observation once per session (no chat spam, no auto-brake, no red CRITICAL status)
 		if m.OutTok >= 120 && GetCooldownUnix(p.ConversationID, "zero_think_adaptive") == 0 {
 			SetCooldownUnix(p.ConversationID, "zero_think_adaptive", ctx.NowUnix)
-			roleTag := "Medium 动态档"
+			roleZh, roleEn := "Medium 档位", "Medium tier"
 			if m.SubagentType == "research" {
-				roleTag = "只读 research 子代理"
+				roleZh, roleEn = "只读 research 子代理", "read-only research subagent"
 			}
 			RecordEvent(WatchdogEvent{
 				Module: "zero_thinking", Mode: "monitor", Action: "observe", Severity: "info",
 				ConversationID: p.ConversationID, ModelLabel: m.ModelLabel, ModelStr: m.ModelStr,
-				Summary: fmt.Sprintf("观察记录（非故障）：%s (%s) 本会话走 0 思考路径（输出 %d Tokens）", m.ModelLabel, roleTag, m.OutTok),
+				Summary:   fmt.Sprintf("常规直出观察：%s（%s，输出 %d Tokens）", m.ModelLabel, roleZh, m.OutTok),
+				SummaryEn: fmt.Sprintf("Direct output observed: %s (%s, %d output tokens)", m.ModelLabel, roleEn, m.OutTok),
 			})
 		}
 	}

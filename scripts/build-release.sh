@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${1:-v1.2.0}"
+VERSION="${1:-v1.2.1}"
 SEMVER="${VERSION#v}"
 DIST_DIR="${ROOT_DIR}/dist"
 PLUGIN_DIR_NAME="model-watchdog"
@@ -131,6 +131,7 @@ for entry in "${TARGETS[@]}"; do
   cp "${ROOT_DIR}/README.md" "${STAGE}/README.md"
   cp "${ROOT_DIR}/README.zh-CN.md" "${STAGE}/README.zh-CN.md"
   cp "${ROOT_DIR}/assets/"*.svg "${STAGE}/assets/"
+  cp "${ROOT_DIR}/assets/logo.png" "${STAGE}/assets/logo.png"
   cp "${ROOT_DIR}/skills/model-watchdog/SKILL.md" "${STAGE}/skills/model-watchdog/SKILL.md"
   if [ -d "${ROOT_DIR}/rules.d" ]; then
     cp -R "${ROOT_DIR}/rules.d/." "${STAGE}/rules.d/"

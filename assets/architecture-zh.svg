@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420">
+  <defs>
+    <linearGradient id="wd_arch_zh_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <marker id="wd_arch_zh_arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="956" height="416" rx="14" fill="url(#wd_arch_zh_bg)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- 左栏：默认仅监控 vs 按需主动保护 -->
+  <rect x="24" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700">1. 产品模式：默认仅监控，确认后主动保护</text>
+  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">所有规则开箱零改写、零阻断；按需在面板独立开启保护</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, sans-serif" font-size="12">
+    <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="115" fill="#E2E8F0" font-weight="600">Pro 别名路由保护</text>
+    <text x="58" y="134" fill="#94A3B8" font-size="11.5">监控：记录 Helium 降级  |  保护：自动改写为继承主模型</text>
+
+    <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="175" fill="#E2E8F0" font-weight="600">长对话冷缓存提醒 (&gt;64K)</text>
+    <text x="58" y="194" fill="#94A3B8" font-size="11.5">监控：回复底部提示压缩  |  保护：发送前提醒（重发直通）</text>
+
+    <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="235" fill="#E2E8F0" font-weight="600">深度推理零思考保护 (High / XHigh)</text>
+    <text x="58" y="254" fill="#94A3B8" font-size="11.5">监控：零思考对话内提示  |  保护：暂停连续改码防误伤</text>
+
+    <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="58" y="295" fill="#E2E8F0" font-weight="600">大文件未读修改确认 &amp; 后端一致性审计</text>
+    <text x="58" y="314" fill="#94A3B8" font-size="11.5">拦截未读大文件直接修改，标记 -s / -lite 未公告变体</text>
+
+    <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
+    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="600">+ 自定义监控规则 &amp; 本机近 30 天历史数据回测</text>
+  </g>
+
+  <!-- 右栏：四层冷热缓存分级 -->
+  <rect x="490" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700">2. 四层冷热缓存引擎（L0 - L3 拒绝重复扫描）</text>
+  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12">把高频 Hook 控制在 ~2.5ms，240+ 会话库增量读取仅数十毫秒</text>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', ui-monospace, sans-serif" font-size="12">
+    <rect x="510" y="96" width="406" height="62" rx="8" fill="#0F172A" stroke="#22C55E"/>
+    <text x="526" y="119" fill="#4ADE80" font-weight="600">L0 热路径内存短路 (~2.5 ms)</text>
+    <text x="526" y="139" fill="#94A3B8" font-size="11.5">轮内连续工具调用 0 磁盘 I/O；仅增量读取 idx &gt; last_idx</text>
+
+    <line x1="713" y1="158" x2="713" y2="173" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_zh_arrow)"/>
+
+    <rect x="510" y="176" width="406" height="62" rx="8" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="526" y="199" fill="#38BDF8" font-weight="600">L1 增量会话归档 &amp; 1 小时探测缓存 (~45 ms)</text>
+    <text x="526" y="219" fill="#94A3B8" font-size="11.5">历史旧库只解析一次永久归档；刷新仅读取有新写入的会话</text>
+
+    <line x1="713" y1="238" x2="713" y2="253" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_zh_arrow)"/>
+
+    <rect x="510" y="256" width="406" height="62" rx="8" fill="#0F172A" stroke="#A78BFA"/>
+    <text x="526" y="279" fill="#C4B5FD" font-weight="600">L2 14 天模型基线 &amp; 协议字段校验 (24 小时缓存)</text>
+    <text x="526" y="299" fill="#94A3B8" font-size="11.5">按天更新各模型思考占比、首字延迟基线与 Protobuf 自检</text>
+
+    <line x1="713" y1="318" x2="713" y2="333" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_zh_arrow)"/>
+
+    <rect x="510" y="336" width="406" height="46" rx="8" fill="#0F172A" stroke="#F59E0B"/>
+    <text x="526" y="363" fill="#FBBF24" font-weight="600">L3 按需 30 天回测（平时 0 开销，内存切片毫秒级回放）</text>
+  </g>
+</svg>
