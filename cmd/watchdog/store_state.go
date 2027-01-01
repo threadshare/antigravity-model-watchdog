@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var watchdogVersion = "1.2.2"
+var watchdogVersion = "1.3.0"
 
 const (
 	defaultProbeTTLSec    = int64(3600)      // L1: 1h tier-alias probe cache

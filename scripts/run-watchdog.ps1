@@ -1,6 +1,6 @@
 # Windows launcher for Model Watchdog (supports prebuilt bin\watchdog.exe and automatic PLUGIN_DATA bootstrap).
 $ErrorActionPreference = "Stop"
-$Version = "1.2.2"
+$Version = "1.3.0"
 $Repo = "threadshare/antigravity-model-watchdog"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path

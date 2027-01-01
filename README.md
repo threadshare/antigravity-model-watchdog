@@ -42,10 +42,10 @@ The most frustrating part of coding with AI isn't a clear error message — it's
 
 ---
 
-## 2. 30-Second Walkthrough
+## 2. 30-Second Walkthrough (Live Radar Scan + 1-Click Smart Guard)
 
 <p align="center">
-  <img src="./assets/demo-en.gif" alt="Model Watchdog 5-Step Quality Diagnosis & Auto-Guard Walkthrough" width="96%" />
+  <img src="./assets/demo-en.gif" alt="Model Watchdog Live Radar Scan & 1-Click Smart Guard Walkthrough" width="96%" />
 </p>
 
 ### Step 1: 1-Line Install (No Go Toolchain Needed)
@@ -62,18 +62,18 @@ irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/mai
 
 *(Or install straight from the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
 
-### Step 2: Open the Panel (Follows Antigravity Language Automatically)
+### Step 2: Open to Live Radar Scan — Signals Light Up, Fix in 1 Click
 
 Open **Model Watchdog** from either entrypoint in the Google Antigravity App:
-- **Left Global Sidebar**: Click **Model Watchdog** for a full health check across all conversations;
-- **Chat Side Pane (`+` menu)**: Click **`+` → Model Watchdog** next to any active conversation to see if it needs `/compact` and attach 1-click diagnostic context to your next message.
+- **Left Global Sidebar**: Click **Model Watchdog** — the Watchdog radar sweeps your local conversations and lights up 5 quality signal blips sequentially;
+- **Chat Side Pane (`+` menu)**: Click **`+` → Model Watchdog** next to any active chat to spot memory overload and attach 1-click diagnostic context to your next message;
+- **1-Click Smart Guard (Zero Jargon Needed)**: All checks start in observe-only **`Alert Only`** mode (zero request mutation). Everyday users can click **`1-Click Enable Smart Guard`** right next to the radar to automatically lock helper models and guard against reckless unread/zero-thinking edits, then click **`Clean Up Old Chats`** to copy `/compact` in one tap.
 - **Automatic Language Sync**: Reads Antigravity's `hostContext.locale` automatically (`English` or `简体中文`) for both the UI and in-chat notices, with a manual selector in the top-right corner.
 
-### Step 3: Alert Only by Default — Turn On `Auto-Guard` Where Wanted
+### Step 3: Power-User Drill-Down — Granular Controls, `</>` Tech Proof & 30-Day Backtest
 
-- **Default (`Alert Only`)**: All 5 scenarios ship with **zero request mutation and zero interruption**.
-- **Opt-In (`Auto-Guard`)**: Flip any card to **`Auto-Guard`** when you want automatic subagent model locking, unread file-edit confirmation, or pre-flight `/compact` reminders.
-- **For Power Users**: Click **`</> Technical Details`** to inspect the exact underlying telemetry fields, or expand **`Advanced: Custom Degradation Rules`** to backtest custom conditions across 30 days of local logs.
+- **Click Any Radar Blip to Drill Down**: Clicking any radar signal blip (or the **`Advanced`** tab) jumps straight to granular `Off | Alert Only | Auto-Guard` switches and threshold controls for all 5 rules.
+- **Raw Telemetry & Backtesting on Demand**: Toggle **`</> Technical Details`** to inspect the exact underlying fields (`pro → gemini-helium-tiered-xhigh`, `uncached_in > 64K`, `think_tok == 0`, `gen_metadata.model_str`), or test custom monitoring rules against 30 days of local logs in the built-in backtester.
 
 ---
 

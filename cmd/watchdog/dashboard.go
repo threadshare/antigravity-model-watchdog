@@ -254,7 +254,7 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 	// Build metadata-driven CaseCardView list dynamically from BuiltinCases!
 	modHits := make(map[string]int)
 	for _, ev := range events {
-		if ev.UnixTS >= cutoff7d {
+		if ev.UnixTS >= cutoff7d && ev.Severity != "info" {
 			// Map legacy "compact_advisor" events onto "cold_compact"
 			modID := ev.Module
 			if modID == "compact_advisor" {

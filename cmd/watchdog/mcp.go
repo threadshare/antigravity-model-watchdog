@@ -391,7 +391,8 @@ func dispatchMCPTool(name string, rawArgs json.RawMessage) (any, *jsonRPCError) 
 
 	case "app_update_config":
 		var args struct {
-			SetLocale string `json:"setLocale"`
+			SetLocale string                `json:"setLocale"`
+			SetModes  map[string]ModuleMode `json:"setModes"`
 			SetMode   *struct {
 				CaseID string     `json:"caseId"`
 				Mode   ModuleMode `json:"mode"`
@@ -411,6 +412,11 @@ func dispatchMCPTool(name string, rawArgs json.RawMessage) (any, *jsonRPCError) 
 		}
 		if args.SetLocale != "" {
 			cfg.Locale = args.SetLocale
+		}
+		for cid, m := range args.SetModes {
+			if cid != "" {
+				cfg.SetMode(cid, m)
+			}
 		}
 		if args.SetMode != nil && args.SetMode.CaseID != "" {
 			cfg.SetMode(args.SetMode.CaseID, args.SetMode.Mode)
