@@ -343,20 +343,20 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 		idleMin := max(int64(0), (now-last.TimestampUnix)/60)
 		needsCompact := !isSub && last.TotalIn >= coldThresh && idleMin >= coldIdleMin
 		statusTag := "healthy"
-		statusText := "缓存有效"
+		statusText := "状态清爽"
 
 		if strictZ > 0 {
 			statusTag = "anomaly"
-			statusText = fmt.Sprintf("零思考异常 · %d 步", strictZ)
+			statusText = fmt.Sprintf("出现跳过思考 · %d 次", strictZ)
 			needsCompact = true
 		} else if adaptiveZ >= 3 && totThink == 0 {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("无思考直出 · %d 步", adaptiveZ)
+			statusText = fmt.Sprintf("轻量直出 · %d 次", adaptiveZ)
 		} else if needsCompact {
 			statusTag = "cold_risk"
-			statusText = fmt.Sprintf("建议压缩 · %dK", last.TotalIn/1000)
+			statusText = fmt.Sprintf("易变笨 · 建议压缩 (%dK)", last.TotalIn/1000)
 		} else if last.TotalIn >= coldThresh {
-			statusText = fmt.Sprintf("缓存有效 · %dK", last.TotalIn/1000)
+			statusText = fmt.Sprintf("记忆温热 · %dK", last.TotalIn/1000)
 		}
 		shortID := cid
 		if len(shortID) > 8 {
@@ -464,17 +464,17 @@ func BuildDashboardSnapshot(forceRefresh bool) DashboardSnapshot {
 	adaptSessCnt := len(adaptiveZeroSessSet)
 
 	overall := "healthy"
-	headline := "模型推理与路由状态正常"
-	subheadline := fmt.Sprintf("已分析 %d 次请求 · 近 7 日思考占比 %.1f%% · 中位吞吐 %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50))
+	headline := "当前模型智商在线，未发现降智或偷换模型"
+	subheadline := fmt.Sprintf("已体检 %d 次回复 · 近 7 日平均思考投入 %.1f%% · 响应速度 %.0f tok/s", len(turns), ratio7d, percentileFloat(speeds7d, 0.50))
 
 	if strictSessCnt > 0 || mismatch7d > 0 {
 		overall = "critical"
-		headline = fmt.Sprintf("检测到 %d 个深度推理零思考会话，%d 次后端模型偏移", strictSessCnt, mismatch7d)
-		subheadline = "建议启用「深度推理零思考保护」，并在恢复长对话前执行 /compact 压缩上下文。"
+		headline = fmt.Sprintf("检测到明显降智信号：%d 个对话跳过思考，%d 次后台模型货不对板", strictSessCnt, mismatch7d)
+		subheadline = "建议开启下方「自动防降质」开关，并对超长老对话执行 /compact 恢复状态。"
 	} else if probe.BugActive && cfg.ModeOf("pro_routing") != ModeProtect {
 		overall = "warning"
-		headline = "推理状态正常 · Pro 别名存在降级风险"
-		subheadline = fmt.Sprintf("服务端当前将 \"pro\" 路由至 %s，派发子代理时可能降级。", probe.ProTarget)
+		headline = "主对话智商正常，但派出「子代理」时存在被换成小模型的降质风险"
+		subheadline = fmt.Sprintf("技术原因：内部 \"pro\" 档位当前指向轻量模型 %s，可一键锁定继承主力模型。", probe.ProTarget)
 	}
 
 	return DashboardSnapshot{

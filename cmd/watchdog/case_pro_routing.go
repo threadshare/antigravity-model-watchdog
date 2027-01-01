@@ -13,19 +13,19 @@ import (
 
 var CaseProRouting = CaseDef{
 	ID:           "pro_routing",
-	Title:        "Pro 别名路由保护",
-	Subtitle:     "子代理或工作流指定 \"pro\" 模型时，防止被服务端静默分配至轻量模型 Helium",
+	Title:        "子代理掉档降智（小模型顶替）",
+	Subtitle:     "主对话用了主力大模型，但派出子代理干活时，系统默认可能把它分给轻量小模型，导致分析粗糙、改码降质",
 	AllowProtect: true,
-	MonitorDesc:  "记录降级调用并提示，不修改任何工具参数。",
-	ProtectDesc:  "自动将子代理 \"pro\" 参数修正为继承当前主会话模型；上游修复后自动停用。",
+	MonitorDesc:  "发现子代理掉到轻量小模型时在对话内提醒，不改动原始请求。",
+	ProtectDesc:  "自动让子代理继承当前主对话的大模型，杜绝掉档（官方修复后自动停用）。",
 	StatusPill: func(probe ProbeCache, _ WatchdogConfig) *CaseStatusPill {
 		if !probe.ProbeKnown {
-			return &CaseStatusPill{Text: "待探测", Tone: "neutral"}
+			return &CaseStatusPill{Text: "待检测", Tone: "neutral"}
 		}
 		if probe.BugActive {
-			return &CaseStatusPill{Text: fmt.Sprintf("pro → %s", probe.ProTarget), Tone: "warn"}
+			return &CaseStatusPill{Text: "当前存在掉档风险", Tone: "warn"}
 		}
-		return &CaseStatusPill{Text: fmt.Sprintf("pro → %s", probe.ProTarget), Tone: "ok"}
+		return &CaseStatusPill{Text: "未发现掉档", Tone: "ok"}
 	},
 	OnSessionStart: proRoutingOnSessionStart,
 	OnPreInvoke:    proRoutingOnPreInvoke,

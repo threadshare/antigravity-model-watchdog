@@ -7,10 +7,10 @@ import (
 
 var CaseBackendVariant = CaseDef{
 	ID:           "backend_variant",
-	Title:        "后端模型一致性审计",
-	Subtitle:     "比对界面所选模型与服务端实际执行引擎（model_str），识别跨家族偏移或未公告变体",
+	Title:        "后台暗换缩水模型（货不对板）",
+	Subtitle:     "界面选的是满血高阶模型，但服务端可能切到减配版模型接单，导致回复质量无征兆跳水",
 	AllowProtect: false,
-	MonitorDesc:  "检测到实际执行引擎与所选模型不一致（如 -s / -lite 后缀）时，在对话与路由表中标记。",
+	MonitorDesc:  "实时核对界面所选模型与后台实际接单模型，发现货不对板时立即在对话与核对表中标出。",
 	OnTurnMetric: backendVariantOnTurnMetric,
 }
 

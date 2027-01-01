@@ -5,7 +5,7 @@
 <h1 align="center">Model Watchdog</h1>
 
 <p align="center">
-  <b>看清每一次回复背后的真实思考量、缓存冷热与实际执行模型——默认零侵入仅监控，按需一键开启主动保护。</b>
+  <b>专治 Google Antigravity「模型突然降智 / 回复变水」的本地体检仪与自救开关——用人话告诉你为什么变笨了，并支持一键恢复满血状态。</b>
 </p>
 
 <p align="center">
@@ -13,41 +13,42 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-Native%20Plugin%20%2B%20MCP%20App-2563EB" alt="Antigravity Native Plugin"/>
-  <img src="https://img.shields.io/badge/Go-Static%20Binary%20(CGO__ENABLED%3D0)-00ADD8?logo=go&logoColor=white" alt="Go 静态单二进制"/>
-  <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(AST%20Verified)-16A34A" alt="零进程泄露"/>
-  <img src="https://img.shields.io/badge/i18n-Auto%20Host%20Locale%20(中文%20%2F%20EN)-6366F1" alt="中英双语自动适配"/>
+  <img src="https://img.shields.io/badge/Antigravity-防降智体检%20%2B%20原生面板-2563EB" alt="Antigravity Native Plugin"/>
+  <img src="https://img.shields.io/badge/默认模式-仅提醒%20(零改写零打断)-0EA5E9" alt="默认零侵入"/>
+  <img src="https://img.shields.io/badge/后台进程泄露-0%20(纯%20Go%20单文件)-16A34A" alt="零进程泄露"/>
+  <img src="https://img.shields.io/badge/多语言-自动跟随客户端%20(中文%20%2F%20EN)-6366F1" alt="中英双语自动适配"/>
   <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
 </p>
 
 ---
 
-## 一、这个插件解决什么问题？
+## 一、为什么有时候你会觉得 AI 突然“降智”了？
 
-在日常使用 AI 写代码时，最让人头疼的往往不是报错，而是**“黑盒退化”**——有时候你明显感觉模型突然变慢、变笨、不看上下文就乱改代码，却分不清是自己提示词没写好，还是底层状态出了问题。
+平时用 AI 写代码时，最让人抓狂的不是报错，而是**“暗中降质（降智）”**：明明昨天还很聪明，今天突然反应巨慢、不看上下文就乱改文件、或者派出去查代码的助手回答特别敷衍。因为界面是个黑盒，你根本分不清是自己没写清楚，还是模型底层出了状况。
 
 <p align="center">
-  <img src="./assets/concept-xray.jpg" alt="从黑盒盲猜到实时推理与路由透视" width="92%" />
+  <img src="./assets/concept-xray.jpg" alt="从黑盒盲猜降智到实时体检与一键自救" width="92%" />
 </p>
 
-**Model Watchdog** 直接只读解析客户端本地的会话遥测记录（`gen_metadata` 与 `transcript.jsonl`），把原本看不见的底层运行状态变成直观面板，并针对每一类问题提供**可选的客户端自救开关**：
+**Model Watchdog** 的作用只有一件事：**把导致“降智 / 降质”的 5 种真实原因直接摆到台面上**。面板默认全部使用直白易懂的语言展示体检结论（不堆砌晦涩参数；想深究底层数据的开发者可随时点面板上的 `</> 显示技术原理` 展开查看）：
 
-| 你在日常使用中遇到的现象 | 背后的真实原因 | Model Watchdog 怎么帮你解决 |
-| :--- | :--- | :--- |
-| **隔了一晚或重启后接着聊长对话，突然又慢又笨** | 服务端 KV 缓存已过期，重新冷加载 `>64K` 历史上下文极易引发高延迟与思考预算被压缩 | 自动标出**缓存已冷的长对话**，一键复制 `/compact`；开启保护后可在发消息前先暂停提醒一次（5 分钟内重发自动放行） |
-| **工具调用表面没报错，代码却不经思考越改越乱** | `High` / `XHigh` 推理模型偶发 `think_tok == 0`（思考归零），或根本没读文件就直接调 `edit_file` 盲改 | 实时追踪**思考 Token 占比**（智能排除 `Medium` 与只读子代理的正常直出）；开启保护后遇到零思考或未读改大文件时自动暂停确认 |
-| **主对话选了旗舰模型，派出的子代理却明显变弱** | 子代理或工作流传入 `"pro"` 别名时，被服务端静默分配到了轻量模型 `Helium` | 每小时自动探测 `"pro"` 真实去向；开启保护后自动将子代理 `"pro"` 参数修正为继承当前主会话模型（上游修复后自动停用） |
-| **界面选的是 `XHigh`，怀疑实际跑在了缩水模型上** | 客户端界面只显示所选标签，未展示底层实际接单的 `model_str` | 实时核对**界面所选模型 vs 实际执行引擎**，一旦出现跨家族偏移或 `-s` / `-lite` 等未公告变体立即标记 |
+| 你感受到的“降智”现象 | 为什么会变笨？（人话原因） | Watchdog 怎么帮你解决？ | *(底层技术原理，可按需展开)* |
+| :--- | :--- | :--- | :--- |
+| **1. 派出去干活的「子代理」明显比主对话笨** | 主对话虽然选了聪明的大模型，但派子代理拆任务时，系统默认可能悄悄换成轻量小模型顶替 | **子代理掉档保护**：默认提醒；开启后**自动让子代理强制继承主对话的大模型**（官方修复后自动停用） | *内部 `"pro"` 别名被路由至轻量级 `Helium`* |
+| **2. 老对话隔了一晚或重启后接着聊，又慢又水** | 对话聊太长且搁置过久后，临时记忆失效；重读整段长历史会挤压模型的思考空间 | **长对话瘦身提醒**：标出易变笨的老对话，**一键复制 `/compact` 瘦身恢复满血**；可选发消息前提醒一次（重发直通） | *服务端 `KV Cache` 过期触发 `>64K` 冷预填* |
+| **3. 代码表面没报错，逻辑却越改越乱** | 深度推理模型偶发“偷懒卡壳”，跳过内部思考直接甩出代码或连环调工具 | **跳过思考保护**：抓到“零思考回复”当场提醒；开启保护后**自动暂停连环改代码**防止改烂项目 | *`High/XHigh` 回复中 `think_tok == 0`* |
+| **4. 根本没看文件，凭印象就瞎改大文件** | 模型退化期的典型坏习惯：在当前对话没读过某个大文件就直接动手修改，破坏原有功能 | **未读盲改拦截**：后台统计盲改频率；开启保护后**改未读大文件前先弹窗让你确认**（拒绝即可逼它先读文件） | *会话无 `read_file` 记录且 `>2.5 KB` 的 `edit_file`* |
+| **5. 界面明明选的满血模型，体感却像减配版** | 高峰期后台实际接单的模型可能切成了带缩水后缀的减配版本，货不对板 | **后台模型验真**：实时核对“界面选的模型”与“后台真正在跑的模型”，货不对板立刻标黄 | *比对 UI 标签与 SQLite `gen_metadata.model_str`（如 `-s`）* |
 
 ---
 
-## 二、30 秒上手教程（实机动态演示）
+## 二、30 秒上手教程（动态演示）
 
 <p align="center">
-  <img src="./assets/demo-zh.gif" alt="Model Watchdog 5 步使用演示" width="96%" />
+  <img src="./assets/demo-zh.gif" alt="Model Watchdog 防降智体检与自救 5 步演示" width="96%" />
 </p>
 
-### 第 1 步：一行命令安装（无需本地安装 Go 环境）
+### 第 1 步：一行命令安装（无需安装 Go 环境）
 
 **macOS & Linux：**
 ```bash
@@ -59,94 +60,57 @@ curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-model-watch
 irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.ps1 | iex
 ```
 
-*(也支持通过 Antigravity CLI 直接安装：`agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
+*(也可直接用 Antigravity CLI 安装：`agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
 
-### 第 2 步：在客户端打开面板（自动匹配中英文界面）
+### 第 2 步：打开面板看体检结论（自动跟随软件中英文）
 
-安装完成后无需复杂配置，在 Google Antigravity 客户端中有两个入口可直接打开 **Model Watchdog**：
-- **左侧全局导航栏**：点击 **Model Watchdog** 查看全局多会话健康大盘；
-- **聊天右侧分栏（推荐）**：点击聊天窗口右上角分栏 **`+` 按钮 → Model Watchdog**，边写代码边查看当前会话缓存状态，还支持一键将某条异常会话的体检摘要附加到下一条消息中。
-- **多语言自动同步**：面板通过 MCP Apps 标准接口（`hostContext.locale`）自动读取客户端当前语言（中文或英文），并同步至对话内提醒文案；也可在面板右上角手动固定为 `简体中文` 或 `English`。
+安装后在 Google Antigravity 客户端中有两个入口可随时打开 **Model Watchdog**：
+- **左侧全局导航栏**：点击 **Model Watchdog** 查看所有对话的整体健康状况；
+- **聊天右侧分栏（推荐）**：点击聊天右上角 **`+` → Model Watchdog**，边写代码边看当前对话是不是该 `/compact` 瘦身了，还能一键把诊断信息附带到下一条消息里。
+- **自动匹配客户端语言**：面板通过官方 `hostContext.locale` 自动识别软件当前是中文还是英文（包括聊天框里的提示卡也会同步语言），右上角也可手动切换。
 
-### 第 3 步：默认安心观察，有需要再开「主动保护」
+### 第 3 步：默认只做提醒，需要时再开「自动防降质」
 
-- **默认状态（`仅监控`）**：全部 5 项内置规则默认均为**零参数改写、零阻断**模式，你可以放心当作纯粹的“模型健康体检仪”使用。
-- **开启保护（`主动保护`）**：当你希望客户端自动帮你拦截子代理降级、未读改大文件或冷启动长会话时，在面板第一页把对应规则切到 **`主动保护`** 即可立即生效。
-- **自定义规则与 30 天回测**：遇到新的疑似降智特征，可以在面板底部直接设置指标阈值（如 `思考占比 < 15%` 或 `后端模型 ID 包含 -s`），点击 **`回测近 30 天`** 立即查看本机历史命中样本，确认靠谱后再保存启用。
+- **默认状态（`仅提醒`）**：5 项保护默认**绝不修改你的请求参数、绝不打断发送**，先让你看清问题。
+- **开启自救（`自动防降质`）**：遇到哪类痛点，就把对应卡片切到 **`自动防降质`**（比如一键锁定子代理大模型、拦截没读文件的盲改）。
+- **面向进阶玩家**：点击面板上的 **`</> 显示技术原理`** 即可展开所有底层遥测字段；打开底部 **`进阶：自定义降智检测规则`** 还能用本机近 30 天历史记录回测你自己的判断条件。
 
 ---
 
-## 三、五大内置规则与四层缓存设计
+## 三、技术细节（给关心底层实现与性能的开发者）
 
 <p align="center">
-  <img src="./assets/architecture-zh.svg" alt="产品模式与四层冷热缓存架构" width="96%" />
+  <img src="./assets/architecture-zh.svg" alt="五大降智场景与四层冷热缓存架构" width="96%" />
 </p>
 
-| 规则名称 | 默认：`仅监控` | 开启后：`主动保护` |
-| :--- | :--- | :--- |
-| **Pro 别名路由保护** | 记录降级调用并提示，不修改工具参数 | 自动将 `invoke_subagent(pro)` 改写为 `inherit`、`swarm(pro)` 改写为父模型显示名；上游连续正常后自动转入待机 |
-| **长对话冷缓存提醒** | 缓存失效且思考率下滑时，在回复底部提示 `/compact` | 向已变冷超长对话发送消息前先暂停提醒一次 `/compact`（**5 分钟内重发自动放行**，绝不卡死） |
-| **深度推理零思考保护** | `High` / `XHigh` 出现零思考回复时对话内提示；`Medium` 与只读 `research` 子代理仅静默记录 | `High` / `XHigh` 在连续工具调用中出现零思考时自动暂停后续操作，防止盲目改坏多个文件 |
-| **大文件未读修改确认** | 后台统计各模型未读直改频率，不打断操作 | 修改当前会话未读取过的大文件（`> 2.5 KB`）前转为请求用户确认 (`decision: "ask"`) |
-| **后端模型一致性审计** | 比对界面所选模型与实际 `model_str`，在对话与路由表中标记偏移变体 | *(服务端内部路由不支持客户端强行改写，提供一键附加诊断能力)* |
+### 1. 零上下文污染 & 四层冷热缓存（绝不拖慢对话）
 
-> **零上下文 Token 污染**：对话内的提醒卡片采用 Antigravity 原生 `metadata.user_markdown`（配合空 `systemMessage`）渲染，**只展示给你看，完全不消耗大模型的上下文窗口 Token**；面板内部使用的 6 个数据与配置接口均声明 `visibility: ["app"]`，对大模型完全隐藏。
+- **提醒卡 0 Token 消耗**：聊天框内的提示卡使用原生 `metadata.user_markdown` 渲染，只给你看，**不进入大模型的上下文窗口**；面板内部接口均声明 `visibility: ["app"]`，对模型完全隐藏。
+- **拒绝重复扫库**：
+  - **L0 热路径短路（`~2.5 ms`）**：同一轮内的连续工具调用纯内存跳过；每轮结束仅按游标读取最新一条记录。
+  - **L1 历史永久归档（`~45 ms` 扫完 240+ 会话库）**：已结束的历史 `.db` 一生只解析一次，刷新面板仅读取有新消息的活跃对话；路由探测结果缓存 **1 小时**。
+  - **L2 14 天日常基线（24 小时更新）** & **L3 按需 30 天回测（平时 0 开销）**。
 
----
-
-## 四、为什么不会卡顿，也不会泄露后台进程？
-
-许多本地监控类插件容易因为每次触发 Hook 都全量扫库或拉起外部脚本而在后台残留大量孤儿进程。Model Watchdog 在工程上做了两套硬约束：
-
-1. **四层冷热缓存（拒绝重复计算）**：
-   - **L0 热路径短路（`~2.5 ms`）**：同一轮内的连续工具调用纯内存直接跳过；每轮结束仅按水位读取最新一行 `WHERE idx > last_idx`。
-   - **L1 增量会话归档（`~45 ms` 扫完 240+ 会话库）**：已结束的历史 `.db` 只解析一次永久缓存，刷新面板仅增量读取有新写入的活跃库；档位路由探测结果缓存 **1 小时**。
-   - **L2 滚动基线缓存（24 小时 TTL）**：14 天模型基线与 Protobuf 协议自检每天仅更新一次。
-   - **L3 按需回测（平时 0 开销）**：点击回测按钮时直接在内存归档切片上毫秒级回放。
+### 2. 四重零进程泄露保障（单测 AST 强制校验）
 
 <p align="center">
   <img src="./assets/anti-leak-zh.svg" alt="常见插件进程泄露根源与 Model Watchdog 四重防护" width="96%" />
 </p>
 
-2. **四重零进程泄露保障（单测强制校验）**：
-   - 纯 Go 进程内只读 `modernc.org/sqlite`（`CGO_ENABLED=0`），单测通过 Go AST 静态扫描严禁生产代码引入 `os/exec`；
-   - Hook 采用非 EOF 流式 JSON 解码（读完根对象 `}` 立即退出，不死等管道关闭）+ `3.5s` 互斥硬超时自动放行退出；
-   - 启动器使用 POSIX `exec` 原地替换进程（0 包装壳残留），配合 `Stdin EOF` 与 Unix / Windows 内核级父进程退出监听。
+- **纯 Go 进程内只读 SQLite（`CGO_ENABLED=0`）**：不拉起任何外部 `sqlite3` / `python` 子进程，单测静态扫描 AST 严禁引入 `os/exec`；
+- **非 EOF 流式 JSON 读取 + `3.5s` 硬超时自退出**：Hook 读完根 JSON 右花括号立即返回，不死等管道关闭；
+- **无残留启动与跨平台父进程看门狗**：POSIX `exec` 原地替换进程（单 PID），配合 `Stdin EOF` 及 Unix / Windows 内核级父进程退出监听。
 
----
+### 3. 扁平代码结构与命令行参考
 
-## 五、目录结构与扩展新规则（单文件即插即用）
-
-代码保持扁平清晰的单包结构，后续新增一条带主动修复能力的规则只需新建一个 `cmd/watchdog/case_<name>.go` 并注册一行，**配置持久化、CLI 状态和前端 UI 卡片会自动生成，无需修改前端代码**：
-
-```text
-antigravity-model-watchdog/
-├── plugin.json                  # 官方 Schema 校验清单（通过 agy plugin validate --strict）
-├── hooks.json / mcp_config.json # 生命周期钩子与 MCP App 面板服务配置
-├── scripts/                     # POSIX exec 原地启动器与 Windows 无锁热更新启动器
-├── rules.d/                     # 免编译声明式 *.json 自定义规则目录（热加载）
-├── ui/                          # 双语无 Emoji 矢量图标前端源码 (@modelcontextprotocol/ext-apps)
-└── cmd/watchdog/
-    ├── main.go / mcp.go         # CLI、流式 Hook 入口与防泄露 stdio MCP 服务
-    ├── parent_watch_*.go        # Unix / Windows 跨平台父进程退出看门狗
-    ├── store_sqlite.go          # 纯 Go 进程内只读 SQLite + 官方 protowire 解码
-    ├── store_state.go           # 多语言配置、L0 原子标记、L1 增量归档与 L2 基线缓存
-    ├── case_registry.go         # CaseDef 轻量注册表 + 30 天历史回测引擎
-    └── case_*.go                # 5 大独立内置规则实现（各自独立成单文件）
-```
-
-### 命令行与源码编译参考
+需要扩展新的降智检测场景时，只需在 `cmd/watchdog/` 下新增一个 `case_<name>.go` 并注册一行，配置读写、CLI 和前端卡片均自动生成：
 
 ```bash
-# 命令行查看实时健康状态、强制刷新路由探测、或回测自定义阈值
+# 命令行查看健康摘要、强制刷新路由探测、或回测 30 天历史数据
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog status
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog probe --force
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog backtest \
   --metric=think_ratio_pct --op="<" --threshold=15 --min-out=120 --model=neon --days=30
-
-# 从源码编译安装（需本地 Go 1.24+）
-git clone https://github.com/threadshare/antigravity-model-watchdog.git
-cd antigravity-model-watchdog && bash ./install.sh --from-source
 
 # 官方插件市场严格标准校验（0 Error, 0 Warning）
 agy plugin validate --strict .

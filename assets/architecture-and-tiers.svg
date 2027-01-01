@@ -9,59 +9,59 @@
     </marker>
   </defs>
 
-  <rect x="2" y="2" width="956" height="416" rx="16" fill="url(#wd_arch_bg)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="2" y="2" width="956" height="416" rx="14" fill="url(#wd_arch_bg)" stroke="#1E293B" stroke-width="2"/>
 
-  <!-- Left Column: Product Philosophy (all texts verified >= +28px right clearance) -->
-  <rect x="24" y="24" width="446" height="372" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
-  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700">1. Product Modes: Observe First, Opt-In</text>
-  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">All modules ship in zero-mutation Monitor mode by default</text>
+  <!-- Left Column: 5 Common Model Degradation Scenarios -->
+  <rect x="24" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">1. Five Degradation Scenarios (Alert First, Auto-Guard)</text>
+  <text x="44" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Plain quality symptoms up front; technical proof on demand</text>
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
     <rect x="44" y="94" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="115" fill="#E2E8F0" font-weight="700">Pro Alias Guard</text>
-    <text x="58" y="133" fill="#94A3B8">Monitor: log Helium drift | Protect: pro -&gt; inherit</text>
+    <text x="58" y="115" fill="#E2E8F0" font-weight="700">Subagent Model Downgrade (Smaller Helper Swap)</text>
+    <text x="58" y="133" fill="#94A3B8">Alert Only | Auto-Guard: lock to main chat model</text>
 
     <rect x="44" y="154" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="175" fill="#E2E8F0" font-weight="700">Cold &gt;64K /compact Advisor</text>
-    <text x="58" y="193" fill="#94A3B8">Monitor: inline tip | Protect: soft pause + pass</text>
+    <text x="58" y="175" fill="#E2E8F0" font-weight="700">Long-Chat Context Fatigue (Slow &amp; Shallow Idle)</text>
+    <text x="58" y="193" fill="#94A3B8">Alert Only: /compact tip | Auto-Guard: soft pause</text>
 
     <rect x="44" y="214" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="235" fill="#E2E8F0" font-weight="700">Zero-Thinking Guard (Tiered High/XHigh)</text>
-    <text x="58" y="253" fill="#94A3B8">Monitor: alert card | Protect: brake tool loop</text>
+    <text x="58" y="235" fill="#E2E8F0" font-weight="700">Skipped-Thinking Replies (0-Reasoning Edits)</text>
+    <text x="58" y="253" fill="#94A3B8">Alert Only | Auto-Guard: pause reckless tool loops</text>
 
     <rect x="44" y="274" width="406" height="50" rx="8" fill="#0F172A" stroke="#334155"/>
-    <text x="58" y="295" fill="#E2E8F0" font-weight="700">Blind-Edit &amp; Silent Variant Audit</text>
-    <text x="58" y="313" fill="#94A3B8">Catches unread edits &amp; silent -s/-lite backends</text>
+    <text x="58" y="295" fill="#E2E8F0" font-weight="700">Unread File Edits &amp; Silent Downsized Swaps</text>
+    <text x="58" y="313" fill="#94A3B8">Confirm unread large edits &amp; expose -s/-lite swaps</text>
 
     <rect x="44" y="334" width="406" height="46" rx="8" fill="#0B1120" stroke="#38BDF8" stroke-dasharray="4 3"/>
-    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ Custom Case Workshop &amp; 1-Click 30d Backtest</text>
+    <text x="247" y="361" text-anchor="middle" fill="#38BDF8" font-weight="700">+ Advanced Drawer: Custom Rules &amp; 30d Backtester</text>
   </g>
 
   <!-- Right Column: L0 -> L3 Four-Tier Cache Architecture -->
-  <rect x="490" y="24" width="446" height="372" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
-  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="700">2. Four-Tier Cold/Hot Cache Engine (L0 - L3)</text>
-  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Eliminates redundant SQLite scans and mid-turn hook latency</text>
+  <rect x="490" y="24" width="446" height="372" rx="10" fill="#111827" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="510" y="54" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700">2. Under the Hood: Four-Tier Cache (Zero Lag)</text>
+  <text x="510" y="74" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">~2.5ms hot-path checks; zero redundant SQLite full scans</text>
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
     <rect x="510" y="96" width="406" height="62" rx="8" fill="#0F172A" stroke="#22C55E"/>
     <text x="526" y="119" fill="#4ADE80" font-weight="700">L0 Hot-Path Short-Circuit (~2.5 ms)</text>
-    <text x="526" y="138" fill="#94A3B8">invocationNum&gt;0 skips I/O; reads only idx &gt; last_idx</text>
+    <text x="526" y="138" fill="#94A3B8">Mid-turn loops skip disk I/O; reads only new rows</text>
 
     <line x1="713" y1="158" x2="713" y2="173" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_arrow)"/>
 
     <rect x="510" y="176" width="406" height="62" rx="8" fill="#0F172A" stroke="#38BDF8"/>
-    <text x="526" y="199" fill="#38BDF8" font-weight="700">L1 Incremental Rollup &amp; 1h Probe (~40 ms)</text>
-    <text x="526" y="218" fill="#94A3B8">Closed .db parsed once forever; WAL mtime+size diff</text>
+    <text x="526" y="199" fill="#38BDF8" font-weight="700">L1 Permanent Closed-Chat Archive (~45 ms)</text>
+    <text x="526" y="218" fill="#94A3B8">Old DBs parsed once forever; 1h routing cache</text>
 
     <line x1="713" y1="238" x2="713" y2="253" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_arrow)"/>
 
     <rect x="510" y="256" width="406" height="62" rx="8" fill="#0F172A" stroke="#A78BFA"/>
-    <text x="526" y="279" fill="#C4B5FD" font-weight="700">L2 14-Day Baselines &amp; Schema Guard (24h TTL)</text>
-    <text x="526" y="298" fill="#94A3B8">Daily P50/P90 TTFT, think/out &amp; protobuf check</text>
+    <text x="526" y="279" fill="#C4B5FD" font-weight="700">L2 14-Day Normal Quality Baselines (24h TTL)</text>
+    <text x="526" y="298" fill="#94A3B8">Daily normal thinking effort &amp; latency reference</text>
 
     <line x1="713" y1="318" x2="713" y2="333" stroke="#64748B" stroke-width="1.5" marker-end="url(#wd_arch_arrow)"/>
 
     <rect x="510" y="336" width="406" height="46" rx="8" fill="#0F172A" stroke="#F59E0B"/>
-    <text x="526" y="363" fill="#FBBF24" font-weight="700">L3 On-Demand Backtest (0 Idle Cost, ms Replay)</text>
+    <text x="526" y="363" fill="#FBBF24" font-weight="700">L3 On-Demand 30d Replay (0 Idle Cost, ms Replay)</text>
   </g>
 </svg>

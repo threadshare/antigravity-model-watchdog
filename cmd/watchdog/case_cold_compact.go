@@ -4,15 +4,15 @@ import "fmt"
 
 var CaseColdCompact = CaseDef{
 	ID:           "cold_compact",
-	Title:        "长对话冷缓存提醒",
-	Subtitle:     "长对话闲置后服务端 KV 缓存失效，继续发送易导致响应变慢与推理深度下降",
+	Title:        "长对话隔夜变笨（记忆过载）",
+	Subtitle:     "对话聊太长且搁置过久后，临时记忆失效，重读整段长历史会让响应变慢并挤压思考空间，体感明显变水",
 	AllowProtect: true,
-	MonitorDesc:  "缓存失效且思考占比明显下降时，在回复底部提示执行 /compact。",
-	ProtectDesc:  "向冷缓存长对话发消息前先暂停提醒一次 /compact；5 分钟内重发直接放行。",
+	MonitorDesc:  "发现长对话变慢且思考量明显缩水时，在回复下方提示输入 /compact 瘦身恢复状态。",
+	ProtectDesc:  "向搁置已久的超长对话发消息前，先暂停提醒一次 /compact（不想压缩时 5 分钟内再发一次直接放行）。",
 	Options: []CaseOptionSpec{
 		{
 			Key:     "threshold_tokens",
-			Label:   "上下文阈值",
+			Label:   "对话长度超过",
 			Default: 64000,
 			Choices: []OptionChoice{
 				{Value: 48000, Label: "48K Tokens"},
@@ -23,7 +23,7 @@ var CaseColdCompact = CaseDef{
 		},
 		{
 			Key:     "idle_minutes",
-			Label:   "闲置判定",
+			Label:   "搁置超过",
 			Default: 30,
 			Choices: []OptionChoice{
 				{Value: 15, Label: "15 分钟"},

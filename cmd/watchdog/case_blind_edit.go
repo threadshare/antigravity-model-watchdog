@@ -10,11 +10,11 @@ import (
 
 var CaseBlindEdit = CaseDef{
 	ID:           "blind_edit",
-	Title:        "大文件未读修改确认",
-	Subtitle:     "捕获模型在当前会话未读取文件内容就直接修改较大文件（> 2.5 KB）的行为",
+	Title:        "没看文件就盲目乱改（失忆盲改）",
+	Subtitle:     "模型降智时的典型症状：在当前对话里根本没读过某个大文件，凭猜测直接上手修改，极易改坏原有逻辑",
 	AllowProtect: true,
-	MonitorDesc:  "后台统计各模型未读直改频率，不打断正常操作。",
-	ProtectDesc:  "修改未读大文件前转为请求用户确认（ask），避免误改原有代码。",
+	MonitorDesc:  "后台统计各模型“未读直接改”的次数，不打断操作。",
+	ProtectDesc:  "修改没读过的大文件前弹窗让你确认，可拒绝并要求模型先读完文件再改。",
 	OnPreTool:    blindEditOnPreTool,
 }
 

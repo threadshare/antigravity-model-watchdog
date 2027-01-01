@@ -5,7 +5,7 @@
 <h1 align="center">Model Watchdog</h1>
 
 <p align="center">
-  <b>See real thinking-token ratios, KV-cache warmth, and actual backend models in Google Antigravity — zero-mutation by default, with 1-click opt-in runtime guards.</b>
+  <b>Spot when and why your AI coding model suddenly feels "dumber" in Google Antigravity — explained in plain language first, with 1-click opt-in guards to restore full quality.</b>
 </p>
 
 <p align="center">
@@ -13,41 +13,42 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Antigravity-Native%20Plugin%20%2B%20MCP%20App-2563EB" alt="Antigravity Native Plugin"/>
-  <img src="https://img.shields.io/badge/Go-Static%20Binary%20(CGO__ENABLED%3D0)-00ADD8?logo=go&logoColor=white" alt="Go Static Binary"/>
-  <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(AST%20Verified)-16A34A" alt="Zero Process Leaks"/>
+  <img src="https://img.shields.io/badge/Antigravity-Model%20Quality%20Monitor%20%2B%20UI-2563EB" alt="Antigravity Native Plugin"/>
+  <img src="https://img.shields.io/badge/Default-Alert%20Only%20(Zero%20Mutation)-0EA5E9" alt="Alert Only Default"/>
+  <img src="https://img.shields.io/badge/Process%20Leaks-Zero%20(Pure%20Go)-16A34A" alt="Zero Process Leaks"/>
   <img src="https://img.shields.io/badge/i18n-Auto%20Host%20Locale%20(EN%20%2F%20中文)-6366F1" alt="Automatic Host Locale"/>
   <img src="https://img.shields.io/badge/License-MIT-F59E0B" alt="MIT License"/>
 </p>
 
 ---
 
-## 1. What Problem Does Model Watchdog Solve?
+## 1. Why Does an AI Model Suddenly Feel "Dumber" (Degraded)?
 
-When an AI coding session suddenly gets slow, shallow, or starts making careless edits, it feels like an opaque black box — you cannot tell whether your prompt was unclear, your server KV cache went cold overnight, or the backend silently shifted to a lighter model variant.
+The most frustrating part of coding with AI isn't a clear error message — it's **silent quality degradation**. One day the model is sharp; the next morning it becomes sluggish, edits large files without reading them, or spawns helper subagents that return shallow, careless work. Because the UI is a black box, you can't tell whether your prompt was unclear or something degraded underneath.
 
 <p align="center">
-  <img src="./assets/concept-xray.jpg" alt="From Opaque Black-Box Degradation to Real-Time Telemetry & Guards" width="92%" />
+  <img src="./assets/concept-xray.jpg" alt="From Black-Box Guesswork to Clear Quality Diagnosis & 1-Click Fixes" width="92%" />
 </p>
 
-**Model Watchdog** reads your local Antigravity telemetry (`gen_metadata` SQLite & `transcript.jsonl`) in-process to make hidden model behavior visible — and gives you **opt-in client-side guards** for every actionable issue:
+**Model Watchdog** diagnoses the **5 real causes of quality drops** in plain everyday language first — keeping low-level telemetry tucked neatly behind an optional **`</> Technical Details`** toggle for engineers who want the raw proof:
 
-| Everyday Symptom | What Actually Happened Underneath | How Model Watchdog Helps |
-| :--- | :--- | :--- |
-| **Resuming a long chat overnight feels slow and noticeably "dumber"** | Server KV cache expired; cold-prefilling `>64K` uncached tokens spikes latency and often compresses reasoning budget | Highlights **cold `>64K` sessions** with 1-click `Copy /compact`; optional **Protect** mode pauses once before sending (re-sending within 5 min passes straight through) |
-| **Tool calls pass JSON validation, yet edits break existing logic** | A `High` / `XHigh` reasoning model hit `think_tok == 0` (zero thinking), or called `edit_file` on a large file without reading it first | Tracks **Thinking Ratio** (cleanly separating normal `Medium` / read-only `research` direct turns); optional **Protect** mode pauses zero-thinking loops and prompts before unread file edits |
-| **Your main chat runs a flagship model, but subagents feel weak** | Passing `"pro"` to subagents or workflows silently routed to lightweight `Helium` | Probes live `"pro"` routing hourly; optional **Protect** mode rewrites `"pro"` to inherit your active parent model (and auto-disarms once fixed upstream) |
-| **UI picker says `XHigh`, but answers feel like a smaller variant** | The UI shows your selected label rather than the actual `gen_metadata.model_str` | Audits **Selected UI Model vs. Actual Engine ID**, flagging cross-family redirects and unannounced `-s` / `-lite` suffixes |
+| What You Experience | Why Quality Dropped (Plain English) | How Watchdog Helps You Fix It | *(Technical Basis, On-Demand)* |
+| :--- | :--- | :--- | :--- |
+| **1. Helper subagents produce much weaker work than your main chat** | Even when your main chat uses a flagship model, spawned subagents can be silently assigned to a smaller lightweight model | **Subagent Downgrade Guard**: Alerts by default; enable **Auto-Guard** to **lock subagents to your main chat model** automatically | *Internal `"pro"` alias routing to lightweight `Helium`* |
+| **2. Resuming a long chat overnight feels slow, shallow, and forgetful** | After a long chat sits idle, temporary memory expires; re-reading massive history slows replies and squeezes reasoning space | **Long-Chat Fatigue Check**: Highlights fatigued threads with **1-click `Copy /compact`**; optional pause reminder before sending (resend passes through) | *Expired server `KV Cache` causing `>64K` uncached prefill* |
+| **3. Tool calls don't error out, yet code edits break logic** | Reasoning models occasionally stall and **skip internal thinking altogether**, dumping code or chaining edits blindly | **Skipped-Thinking Guard**: Flags zero-thinking replies; enable **Auto-Guard** to **pause consecutive tool loops** before files get wrecked | *`think_tok == 0` in `gen_metadata` on `High/XHigh` tiers* |
+| **4. The model edits a large file by guessing without reading it** | A classic symptom of model fatigue: modifying an existing file in the current session without ever opening it first | **Unread File Edit Check**: Tracks blind-edit rates; enable **Auto-Guard** to **ask your confirmation** before unread large files are modified | *`edit_file` (>2.5 KB) with no prior session `read_file`* |
+| **5. You picked a full flagship model, but answers feel downsized** | During peak load, the backend can route requests to a downsized variant suffix that differs from your UI picker | **Model Authenticity Check**: Compares what you selected against what actually served each reply, highlighting silent swaps | *UI `modelLabel` vs. SQLite `gen_metadata.model_str` (`-s`/`-lite`)* |
 
 ---
 
-## 2. 30-Second Interactive Walkthrough
+## 2. 30-Second Walkthrough
 
 <p align="center">
-  <img src="./assets/demo-en.gif" alt="Model Watchdog 5-Step Interactive Walkthrough" width="96%" />
+  <img src="./assets/demo-en.gif" alt="Model Watchdog 5-Step Quality Diagnosis & Auto-Guard Walkthrough" width="96%" />
 </p>
 
-### Step 1: 1-Line Install (Zero Go Toolchain Required)
+### Step 1: 1-Line Install (No Go Toolchain Needed)
 
 **macOS & Linux:**
 ```bash
@@ -59,90 +60,48 @@ curl -fsSL https://raw.githubusercontent.com/threadshare/antigravity-model-watch
 irm https://raw.githubusercontent.com/threadshare/antigravity-model-watchdog/main/install.ps1 | iex
 ```
 
-*(Also installable directly via the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
+*(Or install straight from the Antigravity CLI: `agy plugin install https://github.com/threadshare/antigravity-model-watchdog`)*
 
-### Step 2: Open the Panel in Antigravity (Automatic Language Sync)
+### Step 2: Open the Panel (Follows Antigravity Language Automatically)
 
-Once installed, open **Model Watchdog** from either surface in the Google Antigravity App:
-- **Left Global Sidebar**: Click **Model Watchdog** for a full-page multi-session health overview;
-- **Conversation Side Pane (`+` menu)**: Click **`+` → Model Watchdog** beside any active chat to check cache warmth and attach 1-click session diagnostics directly to your next prompt.
-- **Automatic Host Language Detection**: Reads Antigravity's `hostContext.locale` automatically (`English` or `简体中文`) for both the dashboard UI and in-chat notices, with a persistent override selector (`Auto (Host)` / `English` / `简体中文`) in the top bar.
+Open **Model Watchdog** from either entrypoint in the Google Antigravity App:
+- **Left Global Sidebar**: Click **Model Watchdog** for a full health check across all conversations;
+- **Chat Side Pane (`+` menu)**: Click **`+` → Model Watchdog** next to any active conversation to see if it needs `/compact` and attach 1-click diagnostic context to your next message.
+- **Automatic Language Sync**: Reads Antigravity's `hostContext.locale` automatically (`English` or `简体中文`) for both the UI and in-chat notices, with a manual selector in the top-right corner.
 
-### Step 3: Observe Safely by Default — Enable Protection Only Where Wanted
+### Step 3: Alert Only by Default — Turn On `Auto-Guard` Where Wanted
 
-- **Default (`Observe`)**: All 5 built-in rules ship with **zero argument rewriting and zero turn interruption**.
-- **Opt-In (`Protect`)**: Toggle individual rules to **`Protect`** whenever you want automatic subagent routing fixes, unread large-file edit confirmation, or pre-flight cold-thread `/compact` reminders.
-- **Custom Rules & 30-Day Backtester**: Build custom threshold or backend-ID monitors and click **`Backtest 30d`** to inspect real historical hit rates across your local logs before saving.
+- **Default (`Alert Only`)**: All 5 scenarios ship with **zero request mutation and zero interruption**.
+- **Opt-In (`Auto-Guard`)**: Flip any card to **`Auto-Guard`** when you want automatic subagent model locking, unread file-edit confirmation, or pre-flight `/compact` reminders.
+- **For Power Users**: Click **`</> Technical Details`** to inspect the exact underlying telemetry fields, or expand **`Advanced: Custom Degradation Rules`** to backtest custom conditions across 30 days of local logs.
 
 ---
 
-## 3. Built-In Rules & Four-Tier Caching
+## 3. Under the Hood (For Developers)
 
 <p align="center">
-  <img src="./assets/architecture-and-tiers.svg" alt="Observe-First Modes and Four-Tier Cache Engine" width="96%" />
+  <img src="./assets/architecture-and-tiers.svg" alt="Five Degradation Scenarios and Four-Tier Cache Architecture" width="96%" />
 </p>
 
-| Rule | Default: `Observe` | Opt-In: `Protect` |
-| :--- | :--- | :--- |
-| **Pro Alias Routing** | Logs downgraded calls and shows a quiet notice; never alters arguments | Rewrites `invoke_subagent(pro)` to `inherit` and `swarm(pro)` to the parent flagship label; auto-disarms once fixed upstream |
-| **Cold Context Compact** | Suggests `/compact` below the reply when uncached prefill spikes and thinking drops | Pauses once before sending to an idle `>64K` cold thread to suggest `/compact` (**re-sending within 5 min passes straight through**) |
-| **Zero-Thinking Guard** | Warns inline on `High` / `XHigh` `think_tok == 0`; logs `Medium` & read-only `research` subagents quietly | Pauses consecutive multi-step tool loops when a `High` / `XHigh` turn emits `0` thinking tokens |
-| **Unread File Edit Check** | Tracks unread large-file edit frequency per model in the background | Prompts for confirmation (`decision: "ask"`) before editing unread files `> 2.5 KB` |
-| **Backend Model Audit** | Flags cross-family shifts and unannounced `-s` / `-lite` suffixes in chat and Analytics | *(Server-side routing cannot be overridden client-side; provides 1-click diagnostic attachment)* |
-
-> **Zero Context-Window Pollution**: In-chat cards render via Antigravity's `metadata.user_markdown` with an empty `systemMessage`, costing **0 LLM prompt tokens**. All 6 dashboard data, config, and backtest RPCs declare `_meta.ui.visibility: ["app"]`, keeping them completely hidden from the model.
-
----
-
-## 4. Zero Latency Drag & Zero Process Leaks
-
-1. **Four-Tier Cold/Hot Cache**:
-   - **L0 Hot-Path Short-Circuit (`~2.5 ms`)**: Mid-turn tool loops skip disk I/O in memory; post-turn checks read only `WHERE idx > last_idx`.
-   - **L1 Incremental Archive (`~45 ms` across 240+ DBs)**: Closed historical `.db` files are parsed once forever; refreshes inspect only active WAL-changed DBs; tier routing probes cache for **1 hour**.
-   - **L2 Rolling Baselines (24h TTL)**: 14-day per-model baselines and Protobuf `think_tok + vis_tok == out_tok` schema checks run at most once per day.
-   - **L3 On-Demand Replay (0 Idle Cost)**: 30-day custom rule backtests replay in-memory slices in milliseconds only when clicked.
+1. **Zero Prompt-Token Cost & Four-Tier Cache (`~2.5 ms` Hot Path)**:
+   - In-chat alerts render via `metadata.user_markdown` with an empty `systemMessage` (**0 LLM context tokens consumed**), and all 6 UI backend RPCs use `visibility: ["app"]`.
+   - **L0 (`~2.5 ms`)** skips mid-turn disk I/O; **L1 (`~45 ms` across 240+ DBs)** permanently archives closed chats and caches routing probes for 1h; **L2 (24h TTL)** caches 14-day baselines; **L3** runs 30-day backtests in memory on demand.
 
 <p align="center">
   <img src="./assets/anti-leak-lifecycle.svg" alt="Common Plugin Process Leaks vs. Model Watchdog 4-Layer Defense" width="96%" />
 </p>
 
-2. **Four-Layer Zero-Process-Leak Guarantee (AST-Enforced)**:
-   - Pure-Go in-process read-only `modernc.org/sqlite` (`CGO_ENABLED=0`), with unit tests scanning the Go AST to forbid `"os/exec"` in production code;
-   - Non-EOF streaming `json.NewDecoder` on hook `stdin` (exiting immediately on the root closing `}` without waiting for pipe `EOF`) + mutex-guarded `3.5s` fail-open self-exit timer;
-   - POSIX in-place `exec` launcher (zero wrapper processes) paired with `Stdin EOF` and OS-native Unix / Windows kernel parent-exit watchdogs.
-
----
-
-## 5. Flat Extensible Layout & CLI Reference
-
-Adding a new stateful monitor + active guard requires only **1 new `cmd/watchdog/case_<name>.go` file** and **1 entry in `BuiltinCases`** — config persistence, CLI output, and UI cards render automatically without touching frontend TypeScript:
-
-```text
-antigravity-model-watchdog/
-├── plugin.json                  # Schema-validated manifest (passes agy plugin validate --strict)
-├── hooks.json / mcp_config.json # Lifecycle hooks & MCP App UI server wiring
-├── scripts/                     # POSIX in-place `exec` & Windows lock-safe launchers
-├── rules.d/                     # Declarative *.json custom rules (live-reloaded)
-├── ui/                          # Vector-SVG bilingual UI (@modelcontextprotocol/ext-apps)
-└── cmd/watchdog/
-    ├── main.go / mcp.go         # CLI, streaming hook entrypoint & bounded stdio MCP server
-    ├── parent_watch_*.go        # Unix & Windows kernel parent-exit orphan watchdogs
-    ├── store_sqlite.go          # In-process read-only modernc.org/sqlite + protowire decoder
-    ├── store_state.go           # Locale sync, L0 atomic markers, L1 archive & L2 baselines
-    ├── case_registry.go         # Lightweight CaseDef registry + 30-day backtester
-    └── case_*.go                # 5 self-contained built-in monitoring & protection modules
-```
+2. **Four-Layer Zero-Process-Leak Engineering (AST-Verified)**:
+   - Pure-Go in-process read-only `modernc.org/sqlite` (`CGO_ENABLED=0`), AST-tested to forbid `"os/exec"` in production code;
+   - Non-EOF streaming `json.NewDecoder` on hook `stdin` + mutex-guarded `3.5s` fail-open self-exit timer;
+   - POSIX in-place `exec` launcher paired with `Stdin EOF` and OS-native Unix / Windows kernel parent-exit watchdogs.
 
 ```bash
-# CLI health summary, forced routing probe, and 30-day threshold backtest
+# CLI status check, forced routing probe, and 30-day threshold backtest
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog status
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog probe --force
 ~/.gemini/config/plugins/model-watchdog/bin/watchdog backtest \
   --metric=think_ratio_pct --op="<" --threshold=15 --min-out=120 --model=neon --days=30
-
-# Build from source (optional, requires Go 1.24+)
-git clone https://github.com/threadshare/antigravity-model-watchdog.git
-cd antigravity-model-watchdog && bash ./install.sh --from-source
 
 # Official Antigravity Marketplace strict validation (0 errors, 0 warnings)
 agy plugin validate --strict .

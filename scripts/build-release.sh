@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${1:-v1.2.1}"
+VERSION="${1:-v1.2.2}"
 SEMVER="${VERSION#v}"
 DIST_DIR="${ROOT_DIR}/dist"
 PLUGIN_DIR_NAME="model-watchdog"

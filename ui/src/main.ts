@@ -168,7 +168,6 @@ interface BacktestResult {
   }>;
 }
 
-// Unified 16x16 1.6px-stroke monochrome vector SVG icon set (zero emojis)
 const ICON = {
   brand: `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75 13 3.6v3.9c0 3.25-2.15 5.85-5 6.85-2.85-1-5-3.6-5-6.85V3.6L8 1.75Z"/><path d="M4.6 8.2h1.7l.95-2.2 1.45 4 1.05-1.8h1.65"/></svg>`,
   refresh: `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 8A5.25 5.25 0 1 1 11.7 4.3"/><path d="M13.25 2.75v2.6h-2.6"/></svg>`,
@@ -185,8 +184,8 @@ const ICON = {
   history: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.75 8a5.25 5.25 0 1 0 1.4-3.58L2.75 5.75"/><path d="M2.75 3v2.75H5.5"/><path d="M8 5.25V8l1.9 1.2"/></svg>`,
   plus: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.25v9.5M3.25 8h9.5"/></svg>`,
   trash: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 4.5h9.5M6.25 4.5V3.25a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 .75.75V4.5M4.5 4.5l.55 8.1a1.25 1.25 0 0 0 1.25 1.15h3.4a1.25 1.25 0 0 0 1.25-1.15l.55-8.1"/></svg>`,
-  globe: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M2.6 8h10.8M8 2.5c1.5 1.5 2.3 3.4 2.3 5.5S9.5 12 8 13.5M8 2.5C6.5 4 5.7 5.9 5.7 8S6.5 12 8 13.5"/></svg>`,
-  arrowRight: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/></svg>`,
+  code: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 4.75-3.25 3.25 3.25 3.25M10.5 4.75l3.25 3.25-3.25 3.25"/></svg>`,
+  chevronDown: `<svg class="icon icon-sm" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.25 6.25 3.75 3.75 3.75-3.75"/></svg>`,
 };
 
 const CASE_ICON: Record<string, string> = {
@@ -197,90 +196,111 @@ const CASE_ICON: Record<string, string> = {
   backend_variant: ICON.server,
 };
 
+// Two-layer copy: Layer 1 = plain user-perceived degradation problem & remedy; Layer 2 = technical mechanism (shown only when Technical Details is toggled on!)
 const CASE_COPY: Record<
   string,
   {
-    zh: { title: string; sub: string; mon: string; prot?: string };
-    en: { title: string; sub: string; mon: string; prot?: string };
+    zh: { title: string; symptom: string; sub: string; mon: string; prot?: string; tech: (s: DashboardSnapshot) => string };
+    en: { title: string; symptom: string; sub: string; mon: string; prot?: string; tech: (s: DashboardSnapshot) => string };
   }
 > = {
   pro_routing: {
     zh: {
-      title: 'Pro 别名路由保护',
-      sub: '子代理或工作流指定 "pro" 模型时，防止被服务端静默分配至轻量模型 Helium。',
-      mon: '记录降级调用并提示，不修改任何工具参数。',
-      prot: '自动将子代理 "pro" 参数改写为继承当前主会话模型；上游修复后自动停用。',
+      title: '子代理掉档降智',
+      symptom: '派出去干活的助手变弱',
+      sub: '主对话明明选了聪明的大模型，但派出子代理查代码或拆任务时，系统默认可能悄悄换成轻量小模型顶替，导致分析变粗糙。',
+      mon: '发现子代理被换成小模型时在聊天框提醒你，不改动任何请求。',
+      prot: '自动让子代理强制继承你当前选的主力大模型，杜绝掉档（官方修复后自动停用）。',
+      tech: (s) => `检测内部 "pro" 档位别名去向（当前：pro → ${s.probe.proTarget || '待探测'}），自动将 invoke_subagent / swarm 改写为继承父模型`,
     },
     en: {
-      title: 'Pro Alias Routing',
-      sub: 'Prevents subagents and workflows specifying "pro" from routing to lightweight Helium models.',
-      mon: 'Logs downgraded calls and displays a non-intrusive notice without altering parameters.',
-      prot: 'Automatically rewrites "pro" to inherit the parent session model; auto-disarms once fixed upstream.',
+      title: 'Subagent Model Downgrade',
+      symptom: 'Helper agents feel weaker',
+      sub: 'Even when your main chat runs a flagship model, spawned subagents can be silently assigned to a smaller lightweight model, lowering code quality.',
+      mon: 'Alerts you in chat when a subagent drops to a smaller model, without altering requests.',
+      prot: 'Forces subagents to inherit your active main-chat model automatically (auto-disarms once fixed upstream).',
+      tech: (s) => `Tracks internal "pro" tier alias (currently: pro → ${s.probe.proTarget || 'pending'}); rewrites invoke_subagent(Model="pro") to "inherit"`,
     },
   },
   cold_compact: {
     zh: {
-      title: '长对话冷缓存提醒',
-      sub: '长对话闲置后服务端 KV 缓存失效，继续发送容易导致响应变慢与推理深度下降。',
-      mon: '缓存失效且思考率明显下滑时，在回复底部提示执行 /compact。',
-      prot: '向冷缓存长对话发送消息前暂停提醒一次 /compact（5 分钟内重发直接放行）。',
+      title: '长对话隔夜变笨',
+      symptom: '聊久了或隔夜后又慢又水',
+      sub: '一个对话聊得太长且搁置过久后，临时记忆会失效；重读整段超长历史不仅响应巨慢，还会挤压模型的思考空间，导致回答变水、漏掉细节。',
+      mon: '发现长对话变慢且思考量明显缩水时，在回复下方提示你输入 /compact 瘦身恢复智商。',
+      prot: '向搁置已久的超长对话发消息前，先暂停提醒一次 /compact（不想压缩时 5 分钟内再发一次直接放行）。',
+      tech: () => `监测服务端 KV Cache 失效后的 >64K 未缓存冷预填（uncached_in）及思考占比相对 14 日基线的跌幅`,
     },
     en: {
-      title: 'Cold Context Compact',
-      sub: 'Long threads lose server KV cache after idle periods, causing high latency and reduced reasoning.',
-      mon: 'Suggests /compact below the reply when uncached prefill spikes and thinking ratio drops.',
-      prot: 'Pauses once before sending to a cold long thread to suggest /compact (resending within 5 min passes through).',
+      title: 'Long-Chat Context Fatigue',
+      symptom: 'Slow & shallow after idle',
+      sub: 'When a long conversation sits idle overnight or across restarts, temporary memory expires — re-reading huge history slows replies and squeezes reasoning depth.',
+      mon: 'Suggests /compact below the reply when a long thread slows down and thinking effort drops.',
+      prot: 'Pauses once before sending to an idle long thread to suggest /compact (resending within 5 min passes straight through).',
+      tech: () => `Monitors expired server KV-cache uncached prefill (>64K tokens) paired with thinking-ratio drop vs. 14-day baseline`,
     },
   },
   zero_thinking: {
     zh: {
-      title: '深度推理零思考保护',
-      sub: '识别 High / XHigh 推理模型的思考 Token 异常归零，自动排除 Medium 与只读子代理的正常直出。',
-      mon: 'High / XHigh 会话出现零思考回复时在对话内提示；Medium 与只读子代理仅作静默记录。',
-      prot: 'High / XHigh 会话在连续工具调用中出现零思考时立即暂停后续操作，防止盲目修改代码。',
+      title: '跳过思考直接瞎答',
+      symptom: '不经推理盲目连续改码',
+      sub: '深度推理模型偶发“偷懒卡壳”，完全跳过内部思考直接甩出代码或连环调用工具——表面不报错，实际上逻辑漏洞百出。',
+      mon: '主力推理模型一旦出现“零思考回复”，立即在对话内提示（自动排除轻量任务与只读搜索子代理）。',
+      prot: '在连续自动改代码过程中一旦测到某一步“零思考”，立刻暂停后续连环操作，防止把代码越改越乱。',
+      tech: () => `解码本地 SQLite gen_metadata Protobuf，捕获 High / XHigh 档位 think_tok == 0（自动豁免 Medium 与只读 research 子代理）`,
     },
     en: {
-      title: 'Zero-Thinking Guard',
-      sub: 'Detects zero thinking tokens on High / XHigh reasoning tiers while ignoring normal Medium or read-only runs.',
-      mon: 'Shows an inline warning on High / XHigh zero-thinking turns; logs adaptive tiers quietly.',
-      prot: 'Pauses consecutive multi-step tool loops when a High / XHigh turn emits zero thinking tokens.',
+      title: 'Skipped-Thinking Replies',
+      symptom: 'Reckless edits without reasoning',
+      sub: 'Reasoning models occasionally skip internal thinking altogether and dump code or chain tool calls blindly — valid JSON on the surface, broken logic underneath.',
+      mon: 'Warns in chat whenever a flagship reasoning model emits a zero-thinking reply (ignores lightweight/read-only helpers).',
+      prot: 'Automatically pauses multi-step tool loops when a zero-thinking step occurs so files are not corrupted.',
+      tech: () => `Decodes SQLite gen_metadata protobufs for think_tok == 0 on High / XHigh tiers (exempting Medium & read-only research subagents)`,
     },
   },
   blind_edit: {
     zh: {
-      title: '大文件未读修改确认',
-      sub: '检测模型在当前会话未读取文件内容就直接修改较大文件（> 2.5 KB）的高风险操作。',
-      mon: '后台统计各模型未读直改频率，不打断正常执行。',
-      prot: '修改未读大文件前弹出确认框，由你决定放行或要求模型先读取文件。',
+      title: '没看文件就盲目乱改',
+      symptom: '模型偷懒凭印象改大文件',
+      sub: '模型降智时的典型坏习惯：在当前对话里根本没打开读过某个大文件，凭猜测就直接动手改代码，极易破坏原有功能。',
+      mon: '后台统计模型“没读文件就直接改”的次数，帮你判断当前对话质量是否在下滑。',
+      prot: '模型试图直接修改没读过的大文件前弹窗让你确认（点拒绝即可逼它先读完文件再改）。',
+      tech: () => `追踪会话内 read_file / view_file 记录，对未读且 >2.5 KB 的 edit_file 返回 PreToolUse decision="ask"`,
     },
     en: {
-      title: 'Unread File Edit Check',
-      sub: 'Detects edit calls on existing files (> 2.5 KB) that have not been read in the active session.',
-      mon: 'Records unread file edit frequency per model in the background without interruption.',
-      prot: 'Prompts for user confirmation before allowing modifications to unread large files.',
+      title: 'Editing Files Without Reading',
+      symptom: 'Guessing file contents blindly',
+      sub: 'A classic sign of model degradation: modifying an existing large file in the current chat without ever reading it first, risking broken logic.',
+      mon: 'Counts unread file edits per model in the background so you can spot quality decay.',
+      prot: 'Prompts for your confirmation before allowing edits to unread large files (deny to make the model read it first).',
+      tech: () => `Tracks per-session file-read markers; intercepts edit_file on unread files >2.5 KB with PreToolUse decision="ask"`,
     },
   },
   backend_variant: {
     zh: {
-      title: '后端模型一致性审计',
-      sub: '比对界面所选模型与服务端实际执行引擎（model_str），识别跨家族偏移或未公告后缀变体。',
-      mon: '发现实际执行引擎与界面所选模型不一致（如 -s / -lite 变体）时，在对话与路由表中标记。',
+      title: '后台暗换缩水模型',
+      symptom: '所选模型与实际运行货不对板',
+      sub: '你在界面上选的是满血高阶模型，但高峰期后台可能悄悄切成了带缩水后缀的减配版本接单，导致体感智商无征兆跳水。',
+      mon: '实时核对“界面选的模型”与“后台真正在跑的模型”，一旦货不对板立即在聊天框和验真表中标出。',
+      tech: () => `比对 UI modelLabel 与本地 SQLite gen_metadata.model_str，识别跨家族偏移及 -s / -lite 等未公告后缀`,
     },
     en: {
-      title: 'Backend Model Audit',
-      sub: 'Verifies UI model selection against actual server execution metadata (model_str).',
-      mon: 'Flags cross-family shifts and unannounced backend suffixes (-s / -lite) in chat and Analytics.',
+      title: 'Silent Backend Model Swap',
+      symptom: 'UI picker vs. actual model mismatch',
+      sub: 'You selected a full-power flagship model in the UI, but the server may route requests to a downsized variant during peak load, causing sudden quality drops.',
+      mon: 'Verifies your selected UI model against the actual model serving each turn, flagging mismatches in chat and Model Check.',
+      tech: () => `Compares UI modelLabel against SQLite gen_metadata.model_str to expose cross-family shifts and unannounced -s / -lite variants`,
     },
   },
 };
 
 const MODULE_LABEL: Record<string, { zh: string; en: string }> = {
-  pro_routing: { zh: 'Pro 别名路由', en: 'Pro Routing' },
-  cold_compact: { zh: '冷缓存提醒', en: 'Cold Context' },
-  compact_advisor: { zh: '冷缓存提醒', en: 'Cold Context' },
-  zero_thinking: { zh: '零思考保护', en: 'Zero-Thinking' },
-  blind_edit: { zh: '未读修改确认', en: 'Unread Edit' },
-  backend_variant: { zh: '后端一致性', en: 'Backend Audit' },
+  pro_routing: { zh: '子代理掉档', en: 'Subagent Downgrade' },
+  cold_compact: { zh: '长对话变笨', en: 'Long-Chat Fatigue' },
+  compact_advisor: { zh: '长对话变笨', en: 'Long-Chat Fatigue' },
+  zero_thinking: { zh: '跳过思考', en: 'Skipped Thinking' },
+  blind_edit: { zh: '未读盲改', en: 'Unread File Edit' },
+  backend_variant: { zh: '暗换模型', en: 'Model Swap' },
   custom_rule: { zh: '自定义规则', en: 'Custom Rule' },
 };
 
@@ -289,6 +309,8 @@ let activeTab: 'protect' | 'sessions' | 'trends' | 'events' = 'protect';
 let selectedTrendModel = 'ALL';
 let detectedHostLocale = (navigator.language || 'en').toLowerCase();
 let lang: Lang = detectedHostLocale.startsWith('zh') ? 'zh' : 'en';
+let showTechDetails = false;
+let showAdvancedWorkshop = false;
 let toastTimer: number | null = null;
 let backtestOutput: BacktestResult | null = null;
 let backtestBusy = false;
@@ -299,7 +321,7 @@ function defaultDraftForLang(l: Lang): CustomRule {
   return l === 'zh'
     ? {
         id: '',
-        name: 'Neon 思考率过低 (<15%)',
+        name: '思考投入过低预警 (<15%)',
         enabled: true,
         metric: 'think_ratio_pct',
         operator: '<',
@@ -307,11 +329,11 @@ function defaultDraftForLang(l: Lang): CustomRule {
         textPattern: '',
         minOutTok: 120,
         modelFilter: 'neon',
-        message: '当前步思考占比低于 15%，建议检查上下文长度或执行 /compact',
+        message: '当前回复思考投入低于 15%，若感觉回答变水建议执行 /compact',
       }
     : {
         id: '',
-        name: 'Low Neon Think Ratio (<15%)',
+        name: 'Low Thinking Effort (<15%)',
         enabled: true,
         metric: 'think_ratio_pct',
         operator: '<',
@@ -319,7 +341,7 @@ function defaultDraftForLang(l: Lang): CustomRule {
         textPattern: '',
         minOutTok: 120,
         modelFilter: 'neon',
-        message: 'Thinking ratio dropped below 15%; check context size or run /compact',
+        message: 'Thinking effort dropped below 15%; run /compact if replies feel shallow',
       };
 }
 
@@ -341,7 +363,7 @@ function applyLang(nextLang: Lang) {
   }
 }
 
-const app = new App({ name: 'Model Watchdog', version: '1.2.0' }, {});
+const app = new App({ name: 'Model Watchdog', version: '1.2.2' }, {});
 
 const t = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 
@@ -431,28 +453,30 @@ async function refreshDashboard(force = false) {
     state = snap;
     applyLang(resolveEffectiveLang(snap.config?.locale));
     render();
-    if (force) showToast(t('数据已刷新', 'Telemetry refreshed'));
+    if (force) showToast(t('体检数据已更新', 'Health check updated'));
   }
 }
 
-function renderCaseCard(c: CaseCardView): string {
+function renderCaseCard(c: CaseCardView, s: DashboardSnapshot): string {
   const copy = CASE_COPY[c.id]?.[lang];
   const title = copy ? copy.title : c.title;
+  const symptom = copy ? copy.symptom : '';
   const sub = copy ? copy.sub : c.subtitle;
   const monDesc = copy ? copy.mon : c.monitorDesc;
   const protDesc = copy ? copy.prot : c.protectDesc;
+  const techText = copy ? copy.tech(s) : '';
   const iconSvg = CASE_ICON[c.id] || ICON.brand;
 
   const stateCls = c.mode === 'protect' ? 'is-protect' : c.mode === 'off' ? 'is-off' : '';
 
-  const pillToneCls =
-    c.statusPill?.tone === 'ok'
-      ? 'badge-ok'
-      : c.statusPill?.tone === 'warn'
-      ? 'badge-warn'
-      : c.statusPill?.tone === 'crit'
-      ? 'badge-crit'
-      : '';
+  let statusBadgeHtml = '';
+  if (c.id === 'pro_routing' && s.probe.probeKnown) {
+    if (s.probe.bugActive) {
+      statusBadgeHtml = `<span class="badge badge-warn">${t('当前存在掉档风险', 'Downgrade Risk Active')}</span>`;
+    } else {
+      statusBadgeHtml = `<span class="badge badge-ok">${t('当前未掉档', 'No Downgrade')}</span>`;
+    }
+  }
 
   const optControls =
     c.options && c.options.length > 0
@@ -461,9 +485,9 @@ function renderCaseCard(c: CaseCardView): string {
             .map((o) => {
               const labelTxt =
                 o.paramKey === 'cold_compact.threshold_tokens'
-                  ? t('上下文阈值', 'Threshold')
+                  ? t('对话长度超过', 'Chat length >')
                   : o.paramKey === 'cold_compact.idle_minutes'
-                  ? t('闲置判定', 'Idle after')
+                  ? t('搁置超过', 'Idle >')
                   : o.label;
               return `
               <label class="opt-field">
@@ -487,24 +511,24 @@ function renderCaseCard(c: CaseCardView): string {
   if (c.mode === 'off') {
     behaviorHtml = `
       <div class="behavior-active">
-        <span class="behavior-tag">${t('已停用', 'Disabled')}</span>
-        <span>${t('当前不采集或拦截此项。', 'Monitoring and active checks are turned off for this rule.')}</span>
+        <span class="behavior-tag">${t('已关闭', 'Off')}</span>
+        <span>${t('不检测、不提醒此项。', 'Checks and alerts are turned off for this scenario.')}</span>
       </div>`;
   } else if (c.mode === 'protect' && protDesc) {
     behaviorHtml = `
       <div class="behavior-active">
-        <span class="behavior-tag">${t('主动保护中', 'Active Protection')}</span>
+        <span class="behavior-tag">${t('自动防降质已开启', 'Auto-Guard Active')}</span>
         <span>${esc(protDesc)}</span>
       </div>`;
   } else {
     behaviorHtml = `
       <div class="behavior-active">
-        <span class="behavior-tag">${t('当前仅监控', 'Observing')}</span>
+        <span class="behavior-tag">${t('当前：仅提醒', 'Current: Alert Only')}</span>
         <span>${esc(monDesc)}</span>
       </div>
       ${
         c.allowProtect && protDesc
-          ? `<div class="behavior-upgrade">${t('开启主动保护后：', 'If set to Protect: ')}${esc(protDesc)}</div>`
+          ? `<div class="behavior-upgrade">${t('切到「自动防降质」后：', 'When Auto-Guard is enabled: ')}${esc(protDesc)}</div>`
           : ''
       }`;
   }
@@ -517,14 +541,11 @@ function renderCaseCard(c: CaseCardView): string {
           <div>
             <div class="rule-title-row">
               <span class="rule-title">${esc(title)}</span>
-              ${
-                c.statusPill
-                  ? `<span class="badge badge-mono ${pillToneCls}">${esc(c.statusPill.text)}</span>`
-                  : ''
-              }
+              ${symptom ? `<span class="rule-symptom-tag">${esc(symptom)}</span>` : ''}
+              ${statusBadgeHtml}
               ${
                 c.hits7d > 0
-                  ? `<span class="badge">${t(`7日触发 ${c.hits7d} 次`, `${c.hits7d} hits (7d)`)}</span>`
+                  ? `<span class="badge">${t(`近7日遇到 ${c.hits7d} 次`, `Seen ${c.hits7d}× (7d)`)}</span>`
                   : ''
               }
             </div>
@@ -536,17 +557,24 @@ function renderCaseCard(c: CaseCardView): string {
             ${c.mode === 'off' ? '<span class="status-dot"></span>' : ''}${t('关闭', 'Off')}
           </button>
           <button type="button" class="seg-item ${c.mode === 'monitor' ? 'active' : ''}" data-case-id="${esc(c.id)}" data-mode-val="monitor">
-            ${c.mode === 'monitor' ? '<span class="status-dot info"></span>' : ''}${t('仅监控', 'Observe')}
+            ${c.mode === 'monitor' ? '<span class="status-dot info"></span>' : ''}${t('仅提醒', 'Alert Only')}
           </button>
           ${
             c.allowProtect
               ? `<button type="button" class="seg-item ${c.mode === 'protect' ? 'active' : ''}" data-case-id="${esc(c.id)}" data-mode-val="protect">
-                  ${c.mode === 'protect' ? '<span class="status-dot ok"></span>' : ''}${t('主动保护', 'Protect')}
+                  ${c.mode === 'protect' ? '<span class="status-dot ok"></span>' : ''}${t('自动防降质', 'Auto-Guard')}
                 </button>`
               : ''
           }
         </div>
       </div>
+
+      ${
+        showTechDetails && techText
+          ? `<div class="tech-strip"><span class="tech-label">${t('技术原理：', 'Technical basis:')}</span><span>${esc(techText)}</span></div>`
+          : ''
+      }
+
       <div class="rule-footer">
         <div class="behavior-line">${behaviorHtml}</div>
         ${optControls}
@@ -558,165 +586,178 @@ function renderCaseCard(c: CaseCardView): string {
 function renderCustomWorkshop(s: DashboardSnapshot): string {
   const isStringMetric = draftRule.metric === 'model_str';
   const rules = s.config.customRules || [];
+  const isOpen = showAdvancedWorkshop || backtestOutput !== null || rules.length > 0;
 
   return `
     <section class="panel">
-      <div class="panel-head">
+      <div class="adv-toggle-bar" id="btn-toggle-workshop">
         <div>
           <div class="panel-title-wrap">
             ${ICON.sliders}
-            <span class="panel-title">${t('自定义监控规则与历史回测', 'Custom Rules & 30-Day Backtest')}</span>
+            <span class="panel-title">${t('进阶：自定义降智检测规则与 30 天历史回测', 'Advanced: Custom Degradation Rules & 30-Day Backtest')}</span>
+            ${rules.length > 0 ? `<span class="badge">${rules.length}</span>` : ''}
           </div>
-          <div class="panel-sub">${t('按指标条件监控新异常，保存前可直接回测本机近 30 天历史请求数据。', 'Create threshold or model-ID monitors and validate them against 30 days of local logs.')}</div>
+          <div class="panel-sub">${t('遇到新的疑似降智现象时，可按思考占比、响应延迟或后台模型名自建规则，并回测本机近 30 天发生频率。', 'Define custom threshold or model-ID monitors and test how often they occurred across your last 30 days of logs.')}</div>
         </div>
-        <div class="template-bar">
-          <span class="template-label">${t('快速模板', 'Templates')}</span>
-          <button type="button" class="ghost-btn" data-preset="low_think">${t('思考率 < 15%', 'Think < 15%')}</button>
-          <button type="button" class="ghost-btn" data-preset="slow_ttft">${t('首字响应 > 90s', 'TTFT > 90s')}</button>
-          <button type="button" class="ghost-btn" data-preset="variant_s">${t('后端含 -s 后缀', 'Backend -s suffix')}</button>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <label class="field">
-          <span class="field-label">${t('规则名称', 'Rule Name')}</span>
-          <input id="cr-name" type="text" value="${esc(draftRule.name)}" placeholder="${t('如：Neon 思考率偏低', 'e.g. Low Neon Thinking')}" />
-        </label>
-        <label class="field">
-          <span class="field-label">${t('监控指标', 'Metric')}</span>
-          <select id="cr-metric">
-            <option value="think_ratio_pct" ${draftRule.metric === 'think_ratio_pct' ? 'selected' : ''}>${t('思考占比 (%)', 'Think Ratio (%)')}</option>
-            <option value="think_tok" ${draftRule.metric === 'think_tok' ? 'selected' : ''}>${t('思考 Token 数', 'Thinking Tokens')}</option>
-            <option value="uncached_in" ${draftRule.metric === 'uncached_in' ? 'selected' : ''}>${t('未缓存输入 Tokens', 'Uncached Input')}</option>
-            <option value="ttft_sec" ${draftRule.metric === 'ttft_sec' ? 'selected' : ''}>${t('首字延迟 (秒)', 'TTFT (sec)')}</option>
-            <option value="decode_tps" ${draftRule.metric === 'decode_tps' ? 'selected' : ''}>${t('解码速度 (tok/s)', 'Speed (tok/s)')}</option>
-            <option value="model_str" ${draftRule.metric === 'model_str' ? 'selected' : ''}>${t('后端模型 ID', 'Backend Model ID')}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="field-label">${t('条件', 'Operator')}</span>
-          <select id="cr-op">
-            ${
-              isStringMetric
-                ? `
-              <option value="contains" ${draftRule.operator === 'contains' ? 'selected' : ''}>${t('包含', 'contains')}</option>
-              <option value="not_contains" ${draftRule.operator === 'not_contains' ? 'selected' : ''}>${t('不包含', 'not contains')}</option>
-              <option value="==" ${draftRule.operator === '==' ? 'selected' : ''}>==</option>
-              <option value="!=" ${draftRule.operator === '!=' ? 'selected' : ''}>!=</option>`
-                : `
-              <option value="<" ${draftRule.operator === '<' ? 'selected' : ''}>&lt;</option>
-              <option value="<=" ${draftRule.operator === '<=' ? 'selected' : ''}>&lt;=</option>
-              <option value="==" ${draftRule.operator === '==' ? 'selected' : ''}>==</option>
-              <option value=">=" ${draftRule.operator === '>=' ? 'selected' : ''}>&gt;=</option>
-              <option value=">" ${draftRule.operator === '>' ? 'selected' : ''}>&gt;</option>`
-            }
-          </select>
-        </label>
-        <label class="field">
-          <span class="field-label">${isStringMetric ? t('匹配文本', 'Pattern') : t('阈值', 'Threshold')}</span>
-          ${
-            isStringMetric
-              ? `<input id="cr-pat" type="text" value="${esc(draftRule.textPattern)}" placeholder="-s" />`
-              : `<input id="cr-val" type="number" step="any" value="${draftRule.threshold}" />`
-          }
-        </label>
-        <label class="field">
-          <span class="field-label">${t('适用模型（可选）', 'Model Filter')}</span>
-          <input id="cr-model" type="text" value="${esc(draftRule.modelFilter)}" placeholder="${t('全部，或输入 neon', 'All, or e.g. neon')}" />
-        </label>
-        <label class="field">
-          <span class="field-label">${t('最小输出 Tokens', 'Min Output Tok')}</span>
-          <input id="cr-minout" type="number" value="${draftRule.minOutTok}" />
-        </label>
-      </div>
-
-      <div class="form-row-bottom">
-        <label class="field">
-          <span class="field-label">${t('触发时提示文案', 'Alert Message')}</span>
-          <input id="cr-msg" type="text" value="${esc(draftRule.message)}" placeholder="${t('命中条件时在对话底部展示的提示说明', 'Message shown when condition matches')}" />
-        </label>
-        <div class="form-btns">
-          <button type="button" class="action-btn" id="btn-backtest" ${backtestBusy ? 'disabled' : ''}>
-            ${ICON.history}
-            <span>${backtestBusy ? t('正在回测...', 'Running...') : t('回测近 30 天', 'Backtest 30d')}</span>
-          </button>
-          <button type="button" class="primary-btn" id="btn-save-rule">
-            ${ICON.plus}
-            <span>${t('保存规则', 'Save Rule')}</span>
-          </button>
-        </div>
+        <button type="button" class="ghost-btn">
+          <span>${isOpen ? t('收起', 'Collapse') : t('展开配置', 'Expand')}</span>
+          ${ICON.chevronDown}
+        </button>
       </div>
 
       ${
-        backtestOutput
-          ? `<div class="bt-result">
-              <div class="bt-summary">
-                <span>${t('近 30 天历史回测：扫描', '30-day backtest: scanned')} <b class="tabular">${fmtNum(backtestOutput.totalChecked)}</b> ${t('次请求，命中', 'turns, matched')} <b class="tabular tone-warn">${fmtNum(backtestOutput.matchedCount)}</b> ${t('次', '')} (<span class="tabular">${backtestOutput.matchRatePct.toFixed(2)}%</span>)</span>
+        isOpen
+          ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+              <div class="template-bar" style="margin-bottom:10px">
+                <span class="template-label">${t('常用模板：', 'Quick templates:')}</span>
+                <button type="button" class="ghost-btn" data-preset="low_think">${t('回答变水（思考投入 < 15%）', 'Shallow Reply (Think < 15%)')}</button>
+                <button type="button" class="ghost-btn" data-preset="slow_ttft">${t('严重卡顿（首字等待 > 90s）', 'Severe Lag (Wait > 90s)')}</button>
+                <button type="button" class="ghost-btn" data-preset="variant_s">${t('暗换缩水版（模型名含 -s）', 'Downsized Model (-s suffix)')}</button>
               </div>
+
+              <div class="form-grid">
+                <label class="field">
+                  <span class="field-label">${t('规则名称', 'Rule Name')}</span>
+                  <input id="cr-name" type="text" value="${esc(draftRule.name)}" />
+                </label>
+                <label class="field">
+                  <span class="field-label">${t('检测维度', 'Check Dimension')}</span>
+                  <select id="cr-metric">
+                    <option value="think_ratio_pct" ${draftRule.metric === 'think_ratio_pct' ? 'selected' : ''}>${t('思考投入占比 (%)', 'Thinking Effort (%)')}</option>
+                    <option value="think_tok" ${draftRule.metric === 'think_tok' ? 'selected' : ''}>${t('思考字数 (Tokens)', 'Thinking Tokens')}</option>
+                    <option value="uncached_in" ${draftRule.metric === 'uncached_in' ? 'selected' : ''}>${t('重读冷历史长度', 'Uncached History Tokens')}</option>
+                    <option value="ttft_sec" ${draftRule.metric === 'ttft_sec' ? 'selected' : ''}>${t('首字等待耗时 (秒)', 'First-Token Wait (sec)')}</option>
+                    <option value="decode_tps" ${draftRule.metric === 'decode_tps' ? 'selected' : ''}>${t('输出速度 (tok/s)', 'Output Speed (tok/s)')}</option>
+                    <option value="model_str" ${draftRule.metric === 'model_str' ? 'selected' : ''}>${t('后台实际模型名', 'Actual Backend Model ID')}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">${t('条件', 'Condition')}</span>
+                  <select id="cr-op">
+                    ${
+                      isStringMetric
+                        ? `
+                      <option value="contains" ${draftRule.operator === 'contains' ? 'selected' : ''}>${t('包含', 'contains')}</option>
+                      <option value="not_contains" ${draftRule.operator === 'not_contains' ? 'selected' : ''}>${t('不包含', 'not contains')}</option>
+                      <option value="==" ${draftRule.operator === '==' ? 'selected' : ''}>==</option>
+                      <option value="!=" ${draftRule.operator === '!=' ? 'selected' : ''}>!=</option>`
+                        : `
+                      <option value="<" ${draftRule.operator === '<' ? 'selected' : ''}>&lt;</option>
+                      <option value="<=" ${draftRule.operator === '<=' ? 'selected' : ''}>&lt;=</option>
+                      <option value="==" ${draftRule.operator === '==' ? 'selected' : ''}>==</option>
+                      <option value=">=" ${draftRule.operator === '>=' ? 'selected' : ''}>&gt;=</option>
+                      <option value=">" ${draftRule.operator === '>' ? 'selected' : ''}>&gt;</option>`
+                    }
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">${isStringMetric ? t('包含关键词', 'Keyword') : t('触发数值', 'Value')}</span>
+                  ${
+                    isStringMetric
+                      ? `<input id="cr-pat" type="text" value="${esc(draftRule.textPattern)}" placeholder="-s" />`
+                      : `<input id="cr-val" type="number" step="any" value="${draftRule.threshold}" />`
+                  }
+                </label>
+                <label class="field">
+                  <span class="field-label">${t('限定模型（可选）', 'Model Filter')}</span>
+                  <input id="cr-model" type="text" value="${esc(draftRule.modelFilter)}" placeholder="${t('全部，或如 neon', 'All, or e.g. neon')}" />
+                </label>
+                <label class="field">
+                  <span class="field-label">${t('忽略短回复 (<Tokens)', 'Ignore Short Replies')}</span>
+                  <input id="cr-minout" type="number" value="${draftRule.minOutTok}" />
+                </label>
+              </div>
+
+              <div class="form-row-bottom">
+                <label class="field">
+                  <span class="field-label">${t('触发时给你的提醒语', 'Alert Shown in Chat')}</span>
+                  <input id="cr-msg" type="text" value="${esc(draftRule.message)}" />
+                </label>
+                <div class="form-btns">
+                  <button type="button" class="action-btn" id="btn-backtest" ${backtestBusy ? 'disabled' : ''}>
+                    ${ICON.history}
+                    <span>${backtestBusy ? t('正在回测...', 'Testing...') : t('回测近 30 天记录', 'Backtest 30 Days')}</span>
+                  </button>
+                  <button type="button" class="primary-btn" id="btn-save-rule">
+                    ${ICON.plus}
+                    <span>${t('保存启用', 'Save Rule')}</span>
+                  </button>
+                </div>
+              </div>
+
               ${
-                backtestOutput.samples && backtestOutput.samples.length > 0
-                  ? `<div class="table-wrap">
-                      <table class="data-table">
-                        <thead>
-                          <tr>
-                            <th>${t('时间', 'Time')}</th>
-                            <th>${t('模型', 'Model')}</th>
-                            <th>${t('思考占比', 'Think Ratio')}</th>
-                            <th>${t('未缓存输入', 'Uncached In')}</th>
-                            <th>${t('首字延迟', 'TTFT')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          ${backtestOutput.samples
-                            .slice(0, 6)
-                            .map((sp) => {
-                              const dt = new Date(sp.ts * 1000).toISOString().slice(5, 16).replace('T', ' ');
-                              return `
-                                <tr>
-                                  <td>${esc(dt)}</td>
-                                  <td>${esc(sp.modelLabel || sp.modelStr)}</td>
-                                  <td>${(sp.thinkRatio * 100).toFixed(1)}% <span style="color:var(--fg-muted)">(${sp.thinkTok}/${sp.outTok})</span></td>
-                                  <td>${fmtK(sp.uncachedIn)}</td>
-                                  <td>${sp.ttftSec.toFixed(1)}s</td>
-                                </tr>`;
-                            })
-                            .join('')}
-                        </tbody>
-                      </table>
+                backtestOutput
+                  ? `<div class="bt-result">
+                      <div class="bt-summary">
+                        <span>${t('近 30 天历史回测：在', '30-day replay: out of')} <b class="tabular">${fmtNum(backtestOutput.totalChecked)}</b> ${t('次回复中，有', 'replies,')} <b class="tabular tone-warn">${fmtNum(backtestOutput.matchedCount)}</b> ${t('次符合该降智特征', 'matched this degradation pattern')} (<span class="tabular">${backtestOutput.matchRatePct.toFixed(2)}%</span>)</span>
+                      </div>
+                      ${
+                        backtestOutput.samples && backtestOutput.samples.length > 0
+                          ? `<div class="table-wrap">
+                              <table class="data-table">
+                                <thead>
+                                  <tr>
+                                    <th>${t('发生时间', 'Time')}</th>
+                                    <th>${t('当时模型', 'Model')}</th>
+                                    <th>${t('思考投入占比', 'Thinking Effort')}</th>
+                                    <th>${t('重读历史量', 'Uncached History')}</th>
+                                    <th>${t('首字等待', 'Wait Time')}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  ${backtestOutput.samples
+                                    .slice(0, 6)
+                                    .map((sp) => {
+                                      const dt = new Date(sp.ts * 1000).toISOString().slice(5, 16).replace('T', ' ');
+                                      return `
+                                        <tr>
+                                          <td>${esc(dt)}</td>
+                                          <td>${esc(sp.modelLabel || sp.modelStr)}</td>
+                                          <td>${(sp.thinkRatio * 100).toFixed(1)}% <span style="color:var(--fg-muted)">(${sp.thinkTok}/${sp.outTok})</span></td>
+                                          <td>${fmtK(sp.uncachedIn)}</td>
+                                          <td>${sp.ttftSec.toFixed(1)}s</td>
+                                        </tr>`;
+                                    })
+                                    .join('')}
+                                </tbody>
+                              </table>
+                            </div>`
+                          : ''
+                      }
                     </div>`
                   : ''
               }
-            </div>`
-          : ''
-      }
 
-      ${
-        rules.length > 0
-          ? `<div class="bt-result">
-              <div class="section-heading" style="margin-bottom:8px">${t('已配置的自定义规则', 'Configured Custom Rules')}</div>
-              <div class="activity-list">
-                ${rules
-                  .map(
-                    (r) => `
-                  <div class="activity-row" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      <span class="status-dot ${r.enabled ? 'ok' : ''}"></span>
-                      <span style="font-weight:500">${esc(r.name)}</span>
-                      ${r.source === 'file' ? `<span class="badge badge-mono">rules.d</span>` : ''}
-                      <code>${esc(r.metric)} ${esc(r.operator)} ${r.metric === 'model_str' ? esc(r.textPattern) : r.threshold}</code>
-                    </div>
-                    <div style="display:flex;gap:6px">
-                      <button type="button" class="ghost-btn" data-toggle-rule="${esc(r.id)}">${r.enabled ? t('暂停', 'Pause') : t('启用', 'Enable')}</button>
-                      ${
-                        r.source !== 'file'
-                          ? `<button type="button" class="icon-btn" title="${t('删除', 'Delete')}" data-del-rule="${esc(r.id)}">${ICON.trash}</button>`
-                          : ''
-                      }
-                    </div>
-                  </div>`
-                  )
-                  .join('')}
-              </div>
+              ${
+                rules.length > 0
+                  ? `<div class="bt-result">
+                      <div class="section-heading" style="margin-bottom:8px">${t('已启用的自定义规则', 'Saved Custom Rules')}</div>
+                      <div class="activity-list">
+                        ${rules
+                          .map(
+                            (r) => `
+                          <div class="activity-row" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                              <span class="status-dot ${r.enabled ? 'ok' : ''}"></span>
+                              <span style="font-weight:500">${esc(r.name)}</span>
+                              ${r.source === 'file' ? `<span class="badge">rules.d</span>` : ''}
+                              <code>${esc(r.metric)} ${esc(r.operator)} ${r.metric === 'model_str' ? esc(r.textPattern) : r.threshold}</code>
+                            </div>
+                            <div style="display:flex;gap:6px">
+                              <button type="button" class="ghost-btn" data-toggle-rule="${esc(r.id)}">${r.enabled ? t('暂停', 'Pause') : t('启用', 'Enable')}</button>
+                              ${
+                                r.source !== 'file'
+                                  ? `<button type="button" class="icon-btn" title="${t('删除', 'Delete')}" data-del-rule="${esc(r.id)}">${ICON.trash}</button>`
+                                  : ''
+                              }
+                            </div>
+                          </div>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>`
+                  : ''
+              }
             </div>`
           : ''
       }
@@ -733,29 +774,38 @@ function renderProtectTab(s: DashboardSnapshot): string {
         ? `<div class="callout warn">
             <div class="callout-left">
               <span class="callout-icon">${ICON.alert}</span>
-              <div class="callout-text">
-                ${t(`服务端当前将 "pro" 别名分配至 ${s.probe.proTarget}，派发子代理时可能被静默降级。`, `Server currently routes "pro" alias to ${s.probe.proTarget}, which may downgrade subagents.`)}
+              <div>
+                <div class="callout-title">${t('发现 1 项常见降智隐患：派出的「子代理」会被系统换成轻量小模型', 'Quality Risk Detected: Helper subagents are being routed to a smaller lightweight model')}</div>
+                <div class="callout-desc">
+                  ${t('当主对话把搜索、审查或编码子任务交给子代理时，默认会被分配给小模型顶替，导致子代理结果明显变水。', 'When your main chat delegates research or coding tasks to a subagent, it can silently drop to a smaller model and return shallow results.')}
+                </div>
                 ${
-                  s.standaloneGuardInstalled
-                    ? `<span class="callout-muted">${t('（已检测到独立版 model-routing-guard，可在此统一接管）', '(Standalone model-routing-guard detected)')}</span>`
+                  showTechDetails
+                    ? `<div class="callout-tech">${t(`技术细节：内部 "pro" 档位当前指向 ${s.probe.proTarget}`, `Technical detail: internal "pro" alias currently resolves to ${s.probe.proTarget}`)}</div>`
                     : ''
                 }
               </div>
             </div>
-            <button type="button" class="action-btn" data-case-id="pro_routing" data-mode-val="protect">
-              <span>${t('开启路由保护', 'Enable Routing Guard')}</span>
+            <button type="button" class="primary-btn" data-case-id="pro_routing" data-mode-val="protect">
+              <span>${t('一键锁定主力模型', 'Lock Main Model')}</span>
             </button>
           </div>`
         : ''
     }
 
     <div class="section-bar">
-      <span class="section-heading">${t('内置监控与防护规则', 'Built-in Monitoring & Protection Rules')}</span>
-      <span class="section-note">${t('所有规则默认处于「仅监控」，不会修改请求参数或阻断发送', 'All rules default to Observe mode with zero request mutation')}</span>
+      <div class="section-bar-left">
+        <span class="section-heading">${t('5 大常见「模型降智 / 降质」场景与自救开关', '5 Common Model Degradation Scenarios & Auto-Guards')}</span>
+        <span class="section-note">${t('默认全部为「仅提醒」（不改任何请求）；需要客户端自动兜底时再切到「自动防降质」', 'All rules default to Alert Only (zero mutation); switch to Auto-Guard for automatic protection')}</span>
+      </div>
+      <button type="button" class="ghost-btn ${showTechDetails ? 'is-on' : ''}" id="btn-toggle-tech">
+        ${ICON.code}
+        <span>${showTechDetails ? t('隐藏技术原理', 'Hide Tech Details') : t('显示技术原理', 'Technical Details')}</span>
+      </button>
     </div>
 
     <div class="rule-list">
-      ${(s.cases || []).map(renderCaseCard).join('')}
+      ${(s.cases || []).map((c) => renderCaseCard(c, s)).join('')}
     </div>
 
     ${renderCustomWorkshop(s)}
@@ -765,21 +815,16 @@ function renderProtectTab(s: DashboardSnapshot): string {
 function renderSessionStatusBadge(sess: SessionSummary): string {
   if (sess.statusTag === 'anomaly') {
     return `<span class="badge badge-crit"><span class="status-dot crit"></span>${esc(
-      lang === 'en' ? `0-Think Anomaly · ${sess.zeroThinkTurns}` : sess.statusText
+      t(`跳过思考 · ${sess.zeroThinkTurns} 次`, `Skipped Thinking · ${sess.zeroThinkTurns}×`)
     )}</span>`;
   }
   if (sess.needsCompact) {
     return `<span class="badge badge-warn"><span class="status-dot warn"></span>${esc(
-      t(`建议压缩 · ${fmtK(sess.lastTotalIn)}`, `Compact Advised · ${fmtK(sess.lastTotalIn)}`)
-    )}</span>`;
-  }
-  if (sess.statusTag === 'cold_risk') {
-    return `<span class="badge"><span class="status-dot warn"></span>${esc(
-      lang === 'en' ? `Direct Output · ${sess.zeroThinkTurns} turns` : sess.statusText
+      t(`易变笨 · 建议瘦身 (${fmtK(sess.lastTotalIn)})`, `Fatigued · Run /compact (${fmtK(sess.lastTotalIn)})`)
     )}</span>`;
   }
   return `<span class="badge badge-ok"><span class="status-dot ok"></span>${esc(
-    t(`缓存有效 · ${fmtK(sess.lastTotalIn)}`, `Cache Warm · ${fmtK(sess.lastTotalIn)}`)
+    t(`状态清爽 · ${fmtK(sess.lastTotalIn)}`, `Fresh · ${fmtK(sess.lastTotalIn)}`)
   )}</span>`;
 }
 
@@ -787,16 +832,16 @@ function renderSessionsTab(s: DashboardSnapshot): string {
   const list = s.sessions || [];
   return `
     <div class="legend-strip">
+      <span>${t('对话聊太长且隔夜/搁置后，模型重读庞大历史会变慢变笨。对标黄对话发送一次 /compact 压缩历史，就能立刻恢复满血思考。', 'Long chats become slow and forgetful after sitting idle. Run /compact on amber threads before continuing to restore full reasoning.')}</span>
       <div class="legend-items">
-        <span class="legend-item"><span class="swatch warm"></span>${t('已命中服务端缓存', 'Server KV Cache Hit')}</span>
-        <span class="legend-item"><span class="swatch cold"></span>${t('未缓存新增输入', 'Uncached Input')}</span>
+        <span class="legend-item"><span class="swatch warm"></span>${t('热记忆（秒回）', 'Warm Memory')}</span>
+        <span class="legend-item"><span class="swatch cold"></span>${t('需重读的冷历史（易降智）', 'Cold Re-read (Fatigue Risk)')}</span>
       </div>
-      <span>${t('上下文超过阈值且闲置较久时，恢复对话前执行 /compact 可避免高延迟与推理下降', 'Run /compact before resuming idle long threads to restore speed and reasoning')}</span>
     </div>
 
     ${
       list.length === 0
-        ? `<div class="panel empty-state">${t('暂无本地会话遥测数据', 'No local session telemetry found')}</div>`
+        ? `<div class="panel empty-state">${t('暂无本地对话记录', 'No local conversations recorded yet')}</div>`
         : `<div class="session-rows">
             ${list
               .map((sess) => {
@@ -807,7 +852,7 @@ function renderSessionsTab(s: DashboardSnapshot): string {
                   .map((v) => {
                     const h = Math.max(3, Math.min(14, Math.round((v / 75) * 14)));
                     const cls = v <= 0.1 ? 'spark-zero' : v < 18 ? 'spark-low' : 'spark-ok';
-                    return `<span class="spark-col ${cls}" style="height:${h}px" title="${v.toFixed(1)}%"></span>`;
+                    return `<span class="spark-col ${cls}" style="height:${h}px" title="${t('思考投入', 'Thinking')}: ${v.toFixed(1)}%"></span>`;
                   })
                   .join('');
 
@@ -825,20 +870,20 @@ function renderSessionsTab(s: DashboardSnapshot): string {
                         <span class="session-model">
                           <span>${esc(sess.modelLabel || sess.modelStr)}</span>
                           ${
-                            sess.modelLabel && sess.modelStr
+                            showTechDetails && sess.modelLabel && sess.modelStr
                               ? `<span style="color:var(--fg-faint)">→</span><code>${esc(sess.modelStr)}</code>`
                               : ''
                           }
                         </span>
                       </div>
                       <div class="session-actions">
-                        <span style="font-size:11.5px;color:var(--fg-muted)" class="tabular">${sess.turnCount} ${t('步', 'turns')} · ${fmtAgo(sess.lastActiveTs)}</span>
+                        <span style="font-size:11.5px;color:var(--fg-muted)" class="tabular">${sess.turnCount} ${t('轮', 'turns')} · ${fmtAgo(sess.lastActiveTs)}</span>
                         ${
                           sess.needsCompact
-                            ? `<button type="button" class="action-btn" data-copy-compact="1">${ICON.copy}<span>${t('复制 /compact', 'Copy /compact')}</span></button>`
+                            ? `<button type="button" class="primary-btn" style="height:27px;padding:0 10px" data-copy-compact="1">${ICON.copy}<span>${t('复制 /compact 去瘦身', 'Copy /compact')}</span></button>`
                             : ''
                         }
-                        <button type="button" class="ghost-btn" data-attach-cid="${esc(sess.conversationId)}">${ICON.attach}<span>${t('附加诊断', 'Attach')}</span></button>
+                        <button type="button" class="ghost-btn" data-attach-cid="${esc(sess.conversationId)}">${ICON.attach}<span>${t('带入对话分析', 'Attach Info')}</span></button>
                       </div>
                     </div>
 
@@ -848,11 +893,11 @@ function renderSessionsTab(s: DashboardSnapshot): string {
                         <div class="bar-cold" style="width:${coldPct}%"></div>
                       </div>
                       <div class="metric-readouts">
-                        <span>${t('总计', 'Total')} <b>${fmtK(sess.lastTotalIn)}</b></span>
-                        <span>${t('缓存', 'Cached')} <b>${fmtK(sess.lastCachedIn)}</b></span>
-                        <span>${t('新增', 'Uncached')} <b>${fmtK(sess.lastUncachedIn)}</b></span>
-                        <span>${t('思考均值', 'Think Avg')} <b>${sess.avgThinkRatioPct.toFixed(0)}%</b></span>
-                        ${sparkBars ? `<span class="spark" title="${t('近期每步思考占比', 'Recent per-turn think ratio')}">${sparkBars}</span>` : ''}
+                        <span>${t('上下文总长', 'Context')} <b>${fmtK(sess.lastTotalIn)}</b></span>
+                        <span>${t('热记忆', 'Warm')} <b>${fmtK(sess.lastCachedIn)}</b></span>
+                        <span>${t('冷重读', 'Cold')} <b>${fmtK(sess.lastUncachedIn)}</b></span>
+                        <span>${t('平均思考投入', 'Avg Thinking')} <b>${sess.avgThinkRatioPct.toFixed(0)}%</b></span>
+                        ${sparkBars ? `<span class="spark" title="${t('最近每轮思考投入趋势', 'Recent per-turn thinking trend')}">${sparkBars}</span>` : ''}
                       </div>
                     </div>
                   </div>`;
@@ -898,7 +943,7 @@ function renderTrendChartSVG(pts: DailyTrendPoint[]): string {
   const dots = pts
     .map(
       (p, i) =>
-        `<circle cx="${xAt(i).toFixed(1)}" cy="${yRatio(p.thinkRatioPct).toFixed(1)}" r="2.8" fill="var(--accent)"><title>${p.date}: ${p.thinkRatioPct.toFixed(1)}% · TTFT ${p.medTtftSec.toFixed(1)}s (${p.requests} turns)</title></circle>`
+        `<circle cx="${xAt(i).toFixed(1)}" cy="${yRatio(p.thinkRatioPct).toFixed(1)}" r="2.8" fill="var(--accent)"><title>${p.date}: ${p.thinkRatioPct.toFixed(1)}% · ${p.medTtftSec.toFixed(1)}s (${p.requests})</title></circle>`
     )
     .join('');
 
@@ -938,10 +983,10 @@ function renderTrendsTab(s: DashboardSnapshot): string {
     <section class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">${t('近 14 天推理思考占比与响应延迟', '14-Day Thinking Ratio & Latency')}</div>
+          <div class="panel-title">${t('近 14 天模型思考投入趋势（有没有偷偷变懒？）', '14-Day Model Thinking Effort (Is Reasoning Dropping?)')}</div>
           <div class="chart-legend" style="margin-top:4px">
-            <span><span class="line-swatch"></span>${t('思考 Token 占比 (think / out)', 'Thinking Ratio')}</span>
-            <span><span class="line-swatch dashed"></span>${t('中位首字延迟 (TTFT)', 'Median TTFT')}</span>
+            <span><span class="line-swatch"></span>${t('思考投入占比（越高代表推理越充分）', 'Thinking Effort % (higher = deeper reasoning)')}</span>
+            <span><span class="line-swatch dashed"></span>${t('首字等待耗时（秒）', 'First-Token Wait (sec)')}</span>
           </div>
         </div>
         <select id="sel-trend-model">
@@ -957,21 +1002,21 @@ function renderTrendsTab(s: DashboardSnapshot): string {
     <section class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">${t('模型路由一致性核对表（近 30 天）', 'Model Routing Verification (30 Days)')}</div>
-          <div class="panel-sub">${t('对比客户端所选模型名称与本地 SQLite 记录的实际执行引擎 ID（model_str）。', 'Compares UI selected model labels against actual execution engine IDs recorded in local SQLite.')}</div>
+          <div class="panel-title">${t('模型验真表：界面选的模型 vs 后台实际接单模型（近 30 天）', 'Model Authenticity Check: Selected Model vs. Actual Backend (30 Days)')}</div>
+          <div class="panel-sub">${t('帮你确认后台跑的是不是满血原版，一旦出现带 -s / -lite 后缀的减配缩水版或跨家族掉包会直接标黄。', 'Verifies whether the server actually ran the full model you selected or silently swapped in a downsized -s / -lite variant.')}</div>
         </div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>${t('界面所选模型', 'Selected UI Model')}</th>
-              <th>${t('实际执行引擎', 'Actual Engine ID')}</th>
-              <th>${t('校验状态', 'Status')}</th>
-              <th>${t('调用次数', 'Calls')}</th>
-              <th>${t('思考占比', 'Think %')}</th>
-              <th>${t('零思考', '0-Think')}</th>
-              <th>${t('中位吞吐', 'Throughput')}</th>
+              <th>${t('你在界面选的模型', 'What You Selected in UI')}</th>
+              <th>${t('后台实际运行的模型', 'Actual Backend Model')}</th>
+              <th>${t('验真结果', 'Authenticity')}</th>
+              <th>${t('回复次数', 'Replies')}</th>
+              <th>${t('思考投入', 'Thinking %')}</th>
+              <th>${t('跳过思考', '0-Think')}</th>
+              <th>${t('生成速度', 'Speed')}</th>
             </tr>
           </thead>
           <tbody>
@@ -984,8 +1029,8 @@ function renderTrendsTab(s: DashboardSnapshot): string {
                 <td>
                   ${
                     r.mismatch
-                      ? `<span class="badge badge-warn" title="${esc(r.mismatchNote)}">${t('路由偏移', 'Drift')}</span>`
-                      : `<span class="badge badge-ok">${ICON.check}${t('一致', 'Verified')}</span>`
+                      ? `<span class="badge badge-warn" title="${esc(r.mismatchNote)}">${t('货不对板（疑似缩水版）', 'Downsized / Swapped')}</span>`
+                      : `<span class="badge badge-ok">${ICON.check}${t('原版一致', 'Authentic')}</span>`
                   }
                 </td>
                 <td>${fmtNum(r.count)}</td>
@@ -1006,23 +1051,24 @@ function translateHistoricalSummaryEn(e: WatchdogEvent): string {
   if (e.summaryEn) return e.summaryEn;
   const s = e.summary || '';
   let m = s.match(/未读(?:先改|直接修改)文件[：:]\s*(.+)/);
-  if (m) return `Edited unread file: ${m[1]}`;
+  if (m) return `Edited file without reading first: ${m[1]}`;
   m = s.match(/冷会话恢复[（(]闲置\s*(\d+)\s*分钟，约\s*(\d+K)\s*Tokens[）)]/);
-  if (m) return `Resumed cold session (idle ${m[1]}m, ~${m[2]} tokens); /compact advised`;
-  m = s.match(/观察记录.*?[：:]\s*(.+?)\s*\(.*?\).*?输出\s*(\d+)\s*Tokens/);
-  if (m) return `Direct output observed: ${m[1]} (${m[2]} output tokens)`;
+  if (m) return `Resumed long idle chat (idle ${m[1]}m, ~${m[2]} tokens); /compact recommended`;
+  m = s.match(/(?:观察记录|常规直出观察).*?[：:]\s*(.+?)\s*[（(].*?[）)].*?输出\s*(\d+)\s*Tokens/);
+  if (m) return `Lightweight direct reply observed: ${m[1]} (${m[2]} tokens)`;
   m = s.match(/会话意外运行在 Helium\s*\((.+?)\)/);
-  if (m) return `Session unexpectedly routed to Helium (${m[1]})`;
+  if (m) return `Chat unexpectedly downgraded to smaller Helium model (${m[1]})`;
   return s;
 }
+
 function renderEventsTab(s: DashboardSnapshot): string {
   const evs = s.events || [];
   return `
     <section class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">${t(`审计日志（共 ${evs.length} 条）`, `Activity Log (${evs.length})`)}</div>
-          <div class="panel-sub">${t('生命周期 Hook 捕获的异常记录、观察事件与主动保护操作。', 'Chronological record of detected anomalies, observations, and active guard actions.')}</div>
+          <div class="panel-title">${t(`降智隐患与自动保护记录（共 ${evs.length} 条）`, `Degradation Alerts & Auto-Guard History (${evs.length})`)}</div>
+          <div class="panel-sub">${t('按时间记录每次抓到的降智苗头（长对话过载、未读乱改、子代理掉档等）及处理动作。', 'Timeline of detected quality risks (idle long chats, unread edits, subagent downgrades) and automatic fixes.')}</div>
         </div>
         ${
           evs.length > 0
@@ -1032,7 +1078,7 @@ function renderEventsTab(s: DashboardSnapshot): string {
       </div>
       ${
         evs.length === 0
-          ? `<div class="empty-state">${t('当前无异常或拦截记录。', 'No anomalies or active interventions recorded.')}</div>`
+          ? `<div class="empty-state">${t('近期未捕获任何降智或异常记录，模型表现很稳定。', 'No degradation signals recorded recently — model quality looks solid.')}</div>`
           : `<div class="activity-list">
               ${evs
                 .map((e) => {
@@ -1044,15 +1090,15 @@ function renderEventsTab(s: DashboardSnapshot): string {
                       <div class="activity-top">
                         <span class="badge ${e.mode === 'protect' ? 'badge-ok' : ''}">
                           <span class="status-dot ${e.mode === 'protect' ? 'ok' : 'info'}"></span>
-                          ${e.mode === 'protect' ? t('主动保护', 'Protect') : t('仅监控', 'Observe')}
+                          ${e.mode === 'protect' ? t('已自动保护', 'Auto-Guarded') : t('仅提醒', 'Alert Only')}
                         </span>
                         <span class="badge">${esc(modName)}</span>
                         <span class="activity-title">${esc(summaryText)}</span>
                         <span class="activity-time">${esc(tsStr)}</span>
                       </div>
                       <div class="activity-meta">
-                        ${e.conversationId ? `#${esc(e.conversationId.slice(0, 8))}` : ''}
-                        ${e.modelStr ? ` · <code>${esc(e.modelStr)}</code>` : ''}
+                        ${e.conversationId ? `${t('对话', 'Chat')} #${esc(e.conversationId.slice(0, 8))}` : ''}
+                        ${showTechDetails && e.modelStr ? ` · <code>${esc(e.modelStr)}</code>` : ''}
                         ${e.detail ? ` · ${esc(e.detail)}` : ''}
                       </div>
                     </div>`;
@@ -1092,37 +1138,72 @@ function render() {
   readDraftRuleFromDOM();
 
   if (!state) {
-    root.innerHTML = `<div class="container"><div class="panel empty-state">${t('正在加载本地遥测索引...', 'Loading local telemetry index...')}</div></div>`;
+    root.innerHTML = `<div class="container"><div class="panel empty-state">${t('正在体检本地对话质量...', 'Checking local model quality...')}</div></div>`;
     return;
   }
 
   const s = state;
-  const dotTone = s.overallStatus === 'critical' ? 'crit' : s.overallStatus === 'warning' ? 'warn' : 'ok';
-  const statusShort =
-    s.overallStatus === 'critical'
-      ? t('检测到异常', 'Action Needed')
-      : s.overallStatus === 'warning'
-      ? t('Pro 路由偏移', 'Pro Alias Drift')
-      : t('运行正常', 'Healthy');
-
   const activeProtectCount = (s.cases || []).filter((c) => c.mode === 'protect').length;
   const compactNeededCount = (s.sessions || []).filter((x) => x.needsCompact).length;
+  const proDowngradeExposed = s.probe.bugActive && s.config.modes['pro_routing'] !== 'protect';
 
-  const strictVal =
-    s.kpi7d.strictZeroSessions > 0
-      ? t(`${s.kpi7d.strictZeroTurns} 次`, `${s.kpi7d.strictZeroTurns}`)
-      : '0';
-  const strictSub =
-    s.kpi7d.adaptiveZeroTurns > 0
-      ? t(`Medium / 子代理直出 ${s.kpi7d.adaptiveZeroTurns} 次`, `Adaptive direct turns: ${s.kpi7d.adaptiveZeroTurns}`)
-      : t('High / XHigh 深度推理正常', 'High / XHigh tiers healthy');
+  const riskCount =
+    (s.kpi7d.strictZeroSessions > 0 ? 1 : 0) +
+    (s.kpi7d.variantMismatchCount > 0 ? 1 : 0) +
+    (proDowngradeExposed ? 1 : 0);
 
-  const proTone = !s.probe.probeKnown ? '' : s.probe.bugActive ? 'tone-warn' : 'tone-ok';
-  const proVal = !s.probe.probeKnown
-    ? t('待探测', 'Pending')
-    : s.probe.bugActive
-    ? 'Helium'
-    : t('正常', 'Nominal');
+  const dotTone = s.overallStatus === 'critical' ? 'crit' : riskCount > 0 ? 'warn' : 'ok';
+  const statusShort =
+    s.overallStatus === 'critical'
+      ? t('检测到明显降智', 'Degradation Detected')
+      : riskCount > 0
+      ? t(`发现 ${riskCount} 项降智隐患`, `${riskCount} Quality Risk`)
+      : t('智商在线（无降智）', 'Full Quality');
+
+  // Tile 1: Thinking Effort
+  const thinkDropped =
+    s.kpi7d.baselineThinkRatioPct > 10 && s.kpi7d.thinkRatioPct < s.kpi7d.baselineThinkRatioPct * 0.72;
+  const tile1Val = thinkDropped
+    ? t(`偏低 · ${s.kpi7d.thinkRatioPct.toFixed(0)}%`, `Low · ${s.kpi7d.thinkRatioPct.toFixed(0)}%`)
+    : t(`正常 · ${s.kpi7d.thinkRatioPct.toFixed(0)}%`, `Healthy · ${s.kpi7d.thinkRatioPct.toFixed(0)}%`);
+  const tile1Sub = t(
+    `回答前有充分推理（日常 ${s.kpi7d.baselineThinkRatioPct.toFixed(0)}%）`,
+    `14-day normal level: ${s.kpi7d.baselineThinkRatioPct.toFixed(0)}%`
+  );
+
+  // Tile 2: Skipped-Thinking Replies
+  const tile2Val =
+    s.kpi7d.strictZeroTurns > 0
+      ? t(`${s.kpi7d.strictZeroTurns} 次异常`, `${s.kpi7d.strictZeroTurns} Faults`)
+      : t('0 次', '0');
+  const tile2Sub =
+    s.kpi7d.strictZeroTurns > 0
+      ? t('主力模型出现不思考直接作答', 'Main model skipped reasoning')
+      : t('近 7 日未出现“不思考瞎改”', 'No skipped-thinking replies (7d)');
+
+  // Tile 3: Long-Chat Fatigue
+  const tile3Val =
+    compactNeededCount > 0
+      ? t(`${compactNeededCount} 个需瘦身`, `${compactNeededCount} Need /compact`)
+      : t('全部清爽', 'All Fresh');
+  const tile3Sub =
+    compactNeededCount > 0
+      ? t('聊太长搁置后会变笨，点此去压缩', 'Click to view & copy /compact')
+      : t('当前无过载变冷的超长老对话', 'No overloaded cold long chats');
+
+  // Tile 4: Silent Model Swap / Downgrade
+  let tile4Tone = 'tone-ok';
+  let tile4Val = t('未发现', 'None');
+  let tile4Sub = t('所选模型与后台运行一致', 'Selected & actual models match');
+  if (s.kpi7d.variantMismatchCount > 0) {
+    tile4Tone = 'tone-crit';
+    tile4Val = t(`抓到 ${s.kpi7d.variantMismatchCount} 次`, `${s.kpi7d.variantMismatchCount} Swaps`);
+    tile4Sub = t('发现后台切换减配变体，点此核对', 'Click to inspect swapped models');
+  } else if (proDowngradeExposed) {
+    tile4Tone = 'tone-warn';
+    tile4Val = t('子代理易掉档', 'Subagent Risk');
+    tile4Sub = t('派出的子代理默认会被换成小模型', 'Subagents default to smaller model');
+  }
 
   root.innerHTML = `
     <header class="topbar">
@@ -1131,19 +1212,18 @@ function render() {
           <div class="brand">
             <span class="brand-mark">${ICON.brand}</span>
             <span class="brand-title">Model Watchdog</span>
-            <span class="status-chip" title="${esc(s.subheadline)}">
+            <span class="status-chip" title="${esc(s.headline)}">
               <span class="status-dot ${dotTone}"></span>
               <span>${esc(statusShort)}</span>
             </span>
           </div>
           <div class="topbar-actions">
-            <span class="sync-meta">${s.cachedDbCount + s.reindexedDbCount} ${t('会话', 'DBs')} · ${s.syncMs.toFixed(0)}ms</span>
-            <select id="sel-locale" aria-label="Language" title="${t('界面与通知语言（默认跟随 Antigravity 客户端）', 'UI & alert language (follows Antigravity host by default)')}" style="height:26px;font-size:11.5px;padding:0 6px">
-              <option value="auto" ${(s.config.locale || 'auto') === 'auto' ? 'selected' : ''}>${t('自动 (跟随客户端)', 'Auto (Host)')}</option>
+            <select id="sel-locale" aria-label="Language" title="${t('界面与通知语言（默认跟随客户端）', 'Language (follows Antigravity host by default)')}" style="height:26px;font-size:11.5px;padding:0 6px">
+              <option value="auto" ${(s.config.locale || 'auto') === 'auto' ? 'selected' : ''}>${t('自动 (跟随软件)', 'Auto (Host)')}</option>
               <option value="zh" ${s.config.locale === 'zh' ? 'selected' : ''}>简体中文</option>
               <option value="en" ${s.config.locale === 'en' ? 'selected' : ''}>English</option>
             </select>
-            <button type="button" class="icon-btn" id="btn-refresh" title="${t('刷新数据', 'Refresh')}" aria-label="Refresh">
+            <button type="button" class="icon-btn" id="btn-refresh" title="${t('重新体检', 'Re-check')}" aria-label="Refresh">
               ${ICON.refresh}
             </button>
           </div>
@@ -1151,18 +1231,18 @@ function render() {
 
         <nav class="tabs" role="tablist">
           <button type="button" role="tab" class="tab-btn ${activeTab === 'protect' ? 'active' : ''}" data-tab="protect">
-            <span>${t('防护规则', 'Protection')}</span>
+            <span>${t('防降智保护', 'Quality Guards')}</span>
             ${activeProtectCount > 0 ? `<span class="tab-count">${activeProtectCount}</span>` : ''}
           </button>
           <button type="button" role="tab" class="tab-btn ${activeTab === 'sessions' ? 'active' : ''}" data-tab="sessions">
-            <span>${t('会话缓存', 'Sessions')}</span>
+            <span>${t('长对话瘦身 (/compact)', 'Long Chats')}</span>
             ${compactNeededCount > 0 ? `<span class="tab-count warn">${compactNeededCount}</span>` : ''}
           </button>
           <button type="button" role="tab" class="tab-btn ${activeTab === 'trends' ? 'active' : ''}" data-tab="trends">
-            <span>${t('趋势与路由', 'Analytics')}</span>
+            <span>${t('智商趋势与验真', 'Trends & Model Check')}</span>
           </button>
           <button type="button" role="tab" class="tab-btn ${activeTab === 'events' ? 'active' : ''}" data-tab="events">
-            <span>${t('审计日志', 'Activity')}</span>
+            <span>${t('捕获记录', 'History')}</span>
             ${s.events.length > 0 ? `<span class="tab-count">${s.events.length}</span>` : ''}
           </button>
         </nav>
@@ -1171,25 +1251,25 @@ function render() {
 
     <main class="container">
       <section class="kpi-grid">
-        <div class="kpi-tile">
-          <div class="kpi-head"><span>${t('近 7 日思考占比', 'Thinking Ratio (7d)')}</span></div>
-          <div class="kpi-value">${s.kpi7d.thinkRatioPct.toFixed(1)}%</div>
-          <div class="kpi-sub">${t('14日均值', '14d avg')} ${s.kpi7d.baselineThinkRatioPct.toFixed(1)}% · ${fmtNum(s.kpi7d.requests)} ${t('次调用', 'calls')}</div>
+        <div class="kpi-tile clickable" data-jump-tab="trends">
+          <div class="kpi-head">${t('模型思考投入', 'Thinking Effort')}</div>
+          <div class="kpi-value ${thinkDropped ? 'tone-warn' : 'tone-ok'}">${esc(tile1Val)}</div>
+          <div class="kpi-sub" title="${esc(tile1Sub)}">${esc(tile1Sub)}</div>
         </div>
         <div class="kpi-tile">
-          <div class="kpi-head"><span>${t('深度推理零思考', 'High-Tier 0-Think')}</span></div>
-          <div class="kpi-value ${s.kpi7d.strictZeroSessions > 0 ? 'tone-crit' : 'tone-ok'}">${esc(strictVal)}</div>
-          <div class="kpi-sub" title="${esc(strictSub)}">${esc(strictSub)}</div>
+          <div class="kpi-head">${t('跳过思考瞎答', 'Skipped Thinking')}</div>
+          <div class="kpi-value ${s.kpi7d.strictZeroTurns > 0 ? 'tone-crit' : 'tone-ok'}">${esc(tile2Val)}</div>
+          <div class="kpi-sub" title="${esc(tile2Sub)}">${esc(tile2Sub)}</div>
         </div>
-        <div class="kpi-tile">
-          <div class="kpi-head"><span>${t('Pro 别名实际路由', '"pro" Alias Target')}</span></div>
-          <div class="kpi-value ${proTone}">${esc(proVal)}</div>
-          <div class="kpi-sub" title="${esc(s.probe.proTarget)}">${esc(s.probe.proTarget || t('等待会话探测', 'Awaiting probe'))}</div>
+        <div class="kpi-tile clickable" data-jump-tab="sessions">
+          <div class="kpi-head">${t('长对话变笨风险', 'Long-Chat Fatigue')}</div>
+          <div class="kpi-value ${compactNeededCount > 0 ? 'tone-warn' : 'tone-ok'}">${esc(tile3Val)}</div>
+          <div class="kpi-sub" title="${esc(tile3Sub)}">${esc(tile3Sub)}</div>
         </div>
-        <div class="kpi-tile">
-          <div class="kpi-head"><span>${t('首字响应与吞吐', 'Median TTFT & Speed')}</span></div>
-          <div class="kpi-value">${s.kpi7d.medTtftSec.toFixed(1)}s</div>
-          <div class="kpi-sub">${s.kpi7d.medDecodeTps.toFixed(0)} tok/s · ${t('冷加载', 'Cold')} ${s.kpi7d.coldLargeCount}</div>
+        <div class="kpi-tile clickable" data-jump-tab="${s.kpi7d.variantMismatchCount > 0 ? 'trends' : 'protect'}">
+          <div class="kpi-head">${t('偷换缩水模型', 'Silent Model Swap')}</div>
+          <div class="kpi-value ${tile4Tone}">${esc(tile4Val)}</div>
+          <div class="kpi-sub" title="${esc(tile4Sub)}">${esc(tile4Sub)}</div>
         </div>
       </section>
 
@@ -1223,6 +1303,23 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('btn-toggle-tech')?.addEventListener('click', () => {
+    showTechDetails = !showTechDetails;
+    render();
+  });
+
+  document.getElementById('btn-toggle-workshop')?.addEventListener('click', () => {
+    showAdvancedWorkshop = !showAdvancedWorkshop;
+    render();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-jump-tab]').forEach((el) => {
+    el.addEventListener('click', () => {
+      activeTab = el.dataset.jumpTab as typeof activeTab;
+      render();
+    });
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeTab = btn.dataset.tab as typeof activeTab;
@@ -1239,9 +1336,9 @@ function bindEvents() {
         state = snap;
         render();
         const msgMap: Record<ModuleMode, string> = {
-          off: t('已关闭该规则', 'Rule disabled'),
-          monitor: t('已切换为仅监控模式', 'Switched to Observe mode'),
-          protect: t('已启用主动保护', 'Active Protection enabled'),
+          off: t('已关闭该项提醒', 'Turned off'),
+          monitor: t('已切换为「仅提醒」（不改任何请求）', 'Switched to Alert Only (zero mutation)'),
+          protect: t('已开启「自动防降质」保护', 'Auto-Guard protection enabled'),
         };
         showToast(msgMap[mode]);
       }
@@ -1256,7 +1353,7 @@ function bindEvents() {
       if (snap) {
         state = snap;
         render();
-        showToast(t('配置已更新', 'Configuration updated'));
+        showToast(t('设置已保存', 'Setting updated'));
       }
     });
   });
@@ -1289,7 +1386,7 @@ function bindEvents() {
       if (p === 'low_think') {
         draftRule = {
           id: '',
-          name: t('Neon 思考率过低 (<15%)', 'Low Neon Think Ratio (<15%)'),
+          name: t('思考投入过低预警 (<15%)', 'Shallow Reply (Think <15%)'),
           enabled: true,
           metric: 'think_ratio_pct',
           operator: '<',
@@ -1297,12 +1394,12 @@ function bindEvents() {
           textPattern: '',
           minOutTok: 120,
           modelFilter: 'neon',
-          message: t('当前步思考占比低于 15%，建议执行 /compact', 'Thinking ratio dropped below 15%; consider /compact'),
+          message: t('当前回复思考投入低于 15%，若感觉变水建议执行 /compact', 'Thinking effort dropped below 15%; run /compact if replies feel shallow'),
         };
       } else if (p === 'slow_ttft') {
         draftRule = {
           id: '',
-          name: t('首字响应过慢 (>90s)', 'High TTFT Latency (>90s)'),
+          name: t('严重卡顿预警 (>90s)', 'Severe Lag (>90s)'),
           enabled: true,
           metric: 'ttft_sec',
           operator: '>',
@@ -1310,12 +1407,12 @@ function bindEvents() {
           textPattern: '',
           minOutTok: 10,
           modelFilter: '',
-          message: t('首字响应超过 90 秒，可能处于大上下文冷加载状态', 'TTFT exceeded 90s; likely cold prefill or congestion'),
+          message: t('首字等待超过 90 秒，建议检查对话是否过长需要 /compact', 'Wait exceeded 90s; consider /compact on long chats'),
         };
       } else if (p === 'variant_s') {
         draftRule = {
           id: '',
-          name: t('检测 -s 后缀后端变体', 'Detect -s Backend Variant'),
+          name: t('抓出 -s 减配缩水模型', 'Catch Downsized -s Model'),
           enabled: true,
           metric: 'model_str',
           operator: 'contains',
@@ -1323,7 +1420,7 @@ function bindEvents() {
           textPattern: '-s',
           minOutTok: 1,
           modelFilter: '',
-          message: t('实际执行引擎包含 -s 变体后缀', 'Actual backend model contains -s suffix'),
+          message: t('后台实际接单模型带有 -s 缩水后缀', 'Actual backend model has a downsized -s suffix'),
         };
       }
       backtestOutput = null;
@@ -1333,6 +1430,7 @@ function bindEvents() {
 
   document.getElementById('btn-backtest')?.addEventListener('click', async () => {
     readDraftRuleFromDOM();
+    showAdvancedWorkshop = true;
     backtestBusy = true;
     render();
     const res = await callBackend<BacktestResult>('app_backtest_rule', { rule: draftRule, days: 30 });
@@ -1344,7 +1442,7 @@ function bindEvents() {
   document.getElementById('btn-save-rule')?.addEventListener('click', async () => {
     readDraftRuleFromDOM();
     if (!draftRule.name.trim()) {
-      showToast(t('请输入规则名称', 'Please enter a rule name'));
+      showToast(t('请填写规则名称', 'Please enter a rule name'));
       return;
     }
     const toSave = { ...draftRule, id: 'rule_' + Date.now(), enabled: true };
@@ -1352,7 +1450,7 @@ function bindEvents() {
     if (snap) {
       state = snap;
       render();
-      showToast(t(`已保存规则：${toSave.name}`, `Saved rule: ${toSave.name}`));
+      showToast(t(`已启用规则：${toSave.name}`, `Rule enabled: ${toSave.name}`));
     }
   });
 
@@ -1378,7 +1476,7 @@ function bindEvents() {
       if (snap) {
         state = snap;
         render();
-        showToast(t('规则已删除', 'Rule deleted'));
+        showToast(t('已删除规则', 'Rule deleted'));
       }
     });
   });
@@ -1393,7 +1491,7 @@ function bindEvents() {
     if (snap) {
       state = snap;
       render();
-      showToast(t('日志已清空', 'Activity log cleared'));
+      showToast(t('记录已清空', 'History cleared'));
     }
   });
 
@@ -1402,8 +1500,8 @@ function bindEvents() {
       const ok = await copyTextWithFallback('/compact');
       showToast(
         ok
-          ? t('已复制 /compact 命令', 'Copied /compact to clipboard')
-          : t('请在对话框输入 /compact', 'Type /compact in chat')
+          ? t('已复制 /compact，粘贴到该对话发送即可恢复状态', 'Copied /compact — paste in that chat to restore quality')
+          : t('请在该对话框输入 /compact', 'Type /compact in that chat')
       );
     });
   });
@@ -1429,9 +1527,9 @@ function bindEvents() {
             },
           ],
         });
-        showToast(t(`已附加 #${sess.shortId} 诊断至下一条消息`, `Attached #${sess.shortId} diagnostic`));
+        showToast(t(`已把 #${sess.shortId} 体检情况附带到下一条消息`, `Attached #${sess.shortId} info to next message`));
       } catch {
-        showToast(t('请在对话右侧分栏中打开面板以附加诊断', 'Open in a conversation side pane to attach context'));
+        showToast(t('请在聊天右侧分栏打开面板后点击附带', 'Open in a chat side pane to attach'));
       }
     });
   });

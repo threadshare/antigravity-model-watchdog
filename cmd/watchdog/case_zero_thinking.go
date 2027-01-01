@@ -7,11 +7,11 @@ import (
 
 var CaseZeroThinking = CaseDef{
 	ID:           "zero_thinking",
-	Title:        "深度推理零思考保护",
-	Subtitle:     "识别 High / XHigh 推理模型的思考 Token 异常归零，区分 Medium 与只读子代理的正常直出",
+	Title:        "跳过思考直接瞎答（零思考卡壳）",
+	Subtitle:     "深度推理模型偶发偷懒跳过内部思考，直接输出代码或连续调工具，表面不报错但逻辑漏洞百出",
 	AllowProtect: true,
-	MonitorDesc:  "High / XHigh 会话出现零思考回复时在对话内提示；Medium 与只读子代理仅作静默记录。",
-	ProtectDesc:  "High / XHigh 会话在连续工具调用中出现零思考时自动暂停后续操作，防止盲目修改代码。",
+	MonitorDesc:  "主力推理模型出现“零思考回复”时立即在对话内提示（自动排除轻量模型与只读搜索子代理）。",
+	ProtectDesc:  "连续自动改代码过程中一旦发现“零思考”，立刻暂停后续连环操作，防止把代码越改越乱。",
 	OnTurnMetric: zeroThinkingOnTurnMetric,
 }
 
